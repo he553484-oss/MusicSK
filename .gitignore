@@ -46,3 +46,7 @@ docs/
 /AppleApp/tests/NativeResumeDeviceVerification/
 /AppleApp/tests/NowPlayingDeviceFindings.md
 /AppleApp/tests/NowPlayingMixingRepro/device-*
+
+# Local secrets / environment configuration
+.env
+local.properties

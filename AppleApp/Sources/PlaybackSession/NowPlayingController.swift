@@ -895,6 +895,9 @@ private final class ModernNowPlayingSession: NowPlayingSessionDriver {
 @MainActor
 final class WidgetStatePublisher {
     func publish(entry: QueueEntry?, isPlaying: Bool, canNext: Bool, canPrevious: Bool) {
+        #if LIVECONTAINER
+        return
+        #else
         guard let entry else { return }
         let group = "group.app.musicsk.player"
         // Unprovisioned App Groups hang cfprefsd on write — skip when the
@@ -922,6 +925,7 @@ final class WidgetStatePublisher {
                 defaults.removeObject(forKey: "widget.artworkPath")
             }
         }
+        #endif
     }
 
     nonisolated private static func artworkFileURL() -> URL? {

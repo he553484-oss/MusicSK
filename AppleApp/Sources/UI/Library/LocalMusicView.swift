@@ -27,6 +27,8 @@ struct LocalMusicView: View {
         case songs = "Songs"
         case albums = "Albums"
         case artists = "Artists"
+        case genres = "Genres"
+        case folders = "Folders"
         var id: String { rawValue }
     }
 
@@ -122,6 +124,10 @@ struct LocalMusicView: View {
             LocalAlbumGrid(onPickFolder: pickFolder)
         case .artists:
             LocalArtistList(onPickFolder: pickFolder)
+        case .genres:
+            LocalGenreList(onPickFolder: pickFolder)
+        case .folders:
+            LocalFolderList(onPickFolder: pickFolder)
         }
     }
 }
@@ -390,6 +396,79 @@ struct LocalArtistList: View {
                 ForEach(local.artistGroups, id: \.name) { group in
                     ArtistGroupRow(group: group)
                         .listRowInsets(EdgeInsets(top: 4, leading: 24, bottom: 4, trailing: 24))
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+}
+
+struct LocalGenreList: View {
+    var onPickFolder: () -> Void
+    @Environment(LocalLibrary.self) private var local
+    @Environment(PlaybackController.self) private var controller
+
+    private var groups: [(name: String, tracks: [LocalTrack])] {
+        let grouped = Dictionary(grouping: local.tracks) {
+            let g = $0.genre.trimmingCharacters(in: .whitespacesAndNewlines)
+            return g.isEmpty ? "Unknown Genre" : g
+        }
+        return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
+    }
+
+    var body: some View {
+        if local.tracks.isEmpty {
+            EmptyStateView(icon: Image(.bchLibrary), title: "No genres yet", subtitle: "Scan a folder with tagged music.", buttonTitle: "Choose Folder") { onPickFolder() }
+        } else {
+            List(groups, id: \.name) { group in
+                Button {
+                    let entries = group.tracks.map { QueueEntry.local($0) }
+                    if let first = entries.first { controller.play(first, queue: entries) }
+                } label: {
+                    HStack {
+                        Image(systemName: "guitars").foregroundStyle(.secondary)
+                        Text(group.name).font(.body.weight(.medium))
+                        Spacer()
+                        Text("\(group.tracks.count)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+}
+
+struct LocalFolderList: View {
+    var onPickFolder: () -> Void
+    @Environment(LocalLibrary.self) private var local
+    @Environment(PlaybackController.self) private var controller
+
+    private var groups: [(path: String, name: String, tracks: [LocalTrack])] {
+        let grouped = Dictionary(grouping: local.tracks) { $0.folderPath }
+        return grouped.keys.sorted().map { path in
+            let list = grouped[path] ?? []
+            return (path, list.first?.folderName ?? "Folder", list)
+        }
+    }
+
+    var body: some View {
+        if local.tracks.isEmpty {
+            EmptyStateView(icon: Image(.bchLibrary), title: "No folders yet", subtitle: "Scan a local music folder.", buttonTitle: "Choose Folder") { onPickFolder() }
+        } else {
+            List(groups, id: \.path) { group in
+                Button {
+                    let entries = group.tracks.map { QueueEntry.local($0) }
+                    if let first = entries.first { controller.play(first, queue: entries) }
+                } label: {
+                    HStack {
+                        Image(systemName: "folder").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.name).font(.body.weight(.medium))
+                            Text(group.path).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        }
+                        Spacer()
+                        Text("\(group.tracks.count)").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .listStyle(.plain)

@@ -85,8 +85,8 @@ enum Motion {
         let style = UserDefaults.standard.string(forKey: "musicsk_player_motion") ?? "automatic"
         if reduceMotion || style == "reduced" { return .easeInOut(duration: 0.12) }
         if style == "soft" { return .easeInOut(duration: 0.36) }
-        if style == "fluid" { return .smooth(duration: 0.30) }
-        return .easeInOut(duration: 0.24)
+        if style == "fluid" { return .spring(response: 0.31, dampingFraction: 1.0) }
+        return .spring(response: 0.31, dampingFraction: 1.0)
     }
 
     static func playerDeck(_ reduceMotion: Bool) -> Animation {

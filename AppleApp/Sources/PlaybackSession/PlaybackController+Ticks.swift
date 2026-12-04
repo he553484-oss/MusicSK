@@ -60,6 +60,9 @@ extension PlaybackController {
     }
 
     func pollWidgetCommands() {
+        #if LIVECONTAINER
+        return
+        #else
         guard let defaults = UserDefaults(suiteName: "group.app.musicsk.player"),
               let cmd = defaults.string(forKey: "widget.command") else { return }
         defaults.removeObject(forKey: "widget.command")
@@ -69,6 +72,7 @@ extension PlaybackController {
         case "previous": previous()
         default: break
         }
+        #endif
     }
 
     func pauseForBackground() {

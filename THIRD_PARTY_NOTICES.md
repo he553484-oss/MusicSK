@@ -12,6 +12,7 @@ This inventory describes software and resources included in the Apple app or lin
 - Files ported from Orchard in `native-core/src/analyzer/` retain their source headers and AGPL-3.0-or-later terms. [`LICENSES/AGPL-3.0.txt`](LICENSES/AGPL-3.0.txt) contains the license text. AGPLv3 section 13 permits combining AGPLv3-covered code with GPLv3 code into one work: the AGPL terms continue to govern the Orchard-derived part, and the combined work's GPLv3 part remains under GPLv3. Section 13 also describes source access for remote network interaction when that condition applies.
 - `native-core/src/sound.rs` ports clarity-filter specifications and preset stage trims from LastWave-native, revision `ec11a430fcf6e7f06bbae450e768d48f1d97d161`; the source header records the attribution. Its GPLv3 license text is bundled as `AppleApp/Resources/AudioLicenses/Lastwave-license.txt`.
 - The lyrics animation credit to `binimum/am-lyrics` is preserved from upstream. No separate am-lyrics source or asset is packaged by this Apple port.
+- UI design tokens, animations, and audio/library service ports adapted from [Auden](https://github.com/Yahel0506/Auden) (Android fork of BitChord), licensed under GPLv3.
 
 ## Runtime dependency inventory
 

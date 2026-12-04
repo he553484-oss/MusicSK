@@ -1,0 +1,117 @@
+name: Build Unsigned IPA (LiveContainer)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode (iOS 18+ SDK)
+        run: |
+          xcode="$(ls -d /Applications/Xcode_16*.app /Applications/Xcode_15*.app /Applications/Xcode*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)"
+          [[ -n "$xcode" ]] || { echo "::error::No Xcode found"; exit 1; }
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos|iphonesimulator"
+
+      - name: Install XcodeGen and CMake
+        run: brew install xcodegen cmake
+
+      - name: Set up JDK 21 for Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Cache Gradle, Cargo, and Rust target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/.cargo/registry
+            ~/.cargo/git
+            native-core/target
+          key: ipa-${{ runner.os }}-${{ hashFiles('native-core/Cargo.lock', '*.gradle.kts', 'shared/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ipa-${{ runner.os }}-
+
+      - name: Build KMP shared framework
+        run: CONFIG=release scripts/build-shared-framework.sh
+
+      - name: Build Rust native-core
+        run: NATIVE_TARGETS="aarch64-apple-ios aarch64-apple-ios-sim" scripts/build-native-core.sh
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec AppleApp/project.yml
+
+      - name: Archive Musicsk-LiveContainer (unsigned)
+        run: |
+          xcodebuild archive \
+            -project AppleApp/Musicsk.xcodeproj \
+            -scheme Musicsk-LiveContainer \
+            -destination "generic/platform=iOS" \
+            -configuration Release \
+            -archivePath build/Musicsk.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY=""
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          app_path="$(find build/Musicsk.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -1)"
+          [[ -d "$app_path" ]] || { echo "::error::.app missing in archive"; exit 1; }
+          cp -R "$app_path" build/Payload/
+          (cd build && zip -r Musicsk-1.8-unsigned.ipa Payload)
+          shasum -a 256 build/Musicsk-1.8-unsigned.ipa > build/SHA256.txt
+
+      - name: Verify unsigned IPA
+        run: |
+          test -f build/Musicsk-1.8-unsigned.ipa
+          mkdir -p build/verify
+          unzip -q build/Musicsk-1.8-unsigned.ipa -d build/verify
+          app="$(find build/verify/Payload -maxdepth 1 -name '*.app' | head -1)"
+          [[ -d "$app" ]] || { echo "::error::No .app in Payload"; exit 1; }
+          version="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist")"
+          [[ "$version" == "1.8.0" ]] || { echo "::error::Expected 1.8.0, got $version"; exit 1; }
+          bin_name="$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Info.plist")"
+          archs="$(lipo -archs "$app/$bin_name")"
+          [[ "$archs" == *arm64* ]] || { echo "::error::Expected arm64, got $archs"; exit 1; }
+          if [[ -d "$app/PlugIns" ]]; then
+            echo "::error::PlugIns/ must not exist for LiveContainer"
+            exit 1
+          fi
+          echo "Verified IPA: version=$version archs=$archs PlugIns=none"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Musicsk-1.8-unsigned-ipa
+          path: |
+            build/Musicsk-1.8-unsigned.ipa
+            build/SHA256.txt
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes/1.8.md
+          files: |
+            build/Musicsk-1.8-unsigned.ipa
+            build/SHA256.txt

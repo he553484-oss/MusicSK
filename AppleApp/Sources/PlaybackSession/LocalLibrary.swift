@@ -22,7 +22,13 @@ struct LocalTrack: Identifiable, Hashable {
     let dateAdded: Date?
     let dateModified: Date?
     var artworkURL: String? = nil
+    var genre: String = ""
 
+    var folderPath: String { URL(fileURLWithPath: path).deletingLastPathComponent().path }
+    var folderName: String {
+        let name = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
+        return name.isEmpty ? "Root" : name
+    }
     var id: String { path }
 }
 
