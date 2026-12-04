@@ -422,8 +422,7 @@ struct LocalGenreList: View {
         } else {
             List(groups, id: \.name) { group in
                 Button {
-                    let entries = group.tracks.map { QueueEntry.local($0) }
-                    if let first = entries.first { controller.play(first, queue: entries) }
+                    controller.play(group.tracks.map(QueueEntry.from), context: group.name, contextID: "local-genre:\(group.name)")
                 } label: {
                     HStack {
                         Image(systemName: "guitars").foregroundStyle(.secondary)
@@ -457,8 +456,7 @@ struct LocalFolderList: View {
         } else {
             List(groups, id: \.path) { group in
                 Button {
-                    let entries = group.tracks.map { QueueEntry.local($0) }
-                    if let first = entries.first { controller.play(first, queue: entries) }
+                    controller.play(group.tracks.map(QueueEntry.from), context: group.name, contextID: "local-folder:\(group.path)")
                 } label: {
                     HStack {
                         Image(systemName: "folder").foregroundStyle(.secondary)

@@ -78,7 +78,7 @@ struct LyricsPane: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focus = LyricFocusState()
     @State private var cache = LyricsDocumentCache()
-    private var style = LyricStyleStorage()
+    var style = LyricStyleStorage()
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
