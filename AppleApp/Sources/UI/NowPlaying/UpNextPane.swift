@@ -184,10 +184,10 @@ struct UpNextPane: View {
                             startPoint: .top, endPoint: .bottom
                         )
                     )
-                    .animation(.easeOut(duration: 0.2), value: queueSignature)
+                    .animation(AudenMotion.coverSpring(reduceMotion), value: queueSignature)
                     .onChange(of: controller.playingIndex) { _, _ in
                         if hasScrolledOnce {
-                            withAnimation {
+                            withAnimation(AudenMotion.coverSpring(reduceMotion)) {
                                 proxy.scrollTo(showQueueHistory ? "nowPlaying" : "queueTop", anchor: .top)
                             }
                         } else {

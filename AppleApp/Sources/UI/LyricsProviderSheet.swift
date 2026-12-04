@@ -102,11 +102,12 @@ struct LyricsProviderSheet: View {
     private func stateGlyph(_ state: LyricsSourceState) -> some View {
         switch state {
         case .fetching:
-            ProgressView().controlSize(.small)
+            AudenSkeletonBox(cornerRadius: 9)
+                .frame(width: 18, height: 18)
                 .accessibilityLabel("Searching")
         case .found:
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.tint)
+                .foregroundStyle(AudenAccentStore.shared.choice.color)
                 .accessibilityLabel("Found")
         case .notFound:
             Image(systemName: "xmark.circle")

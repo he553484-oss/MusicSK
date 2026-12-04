@@ -111,7 +111,9 @@ struct LocalPlaylistDetailView: View {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
+                    #if !os(macOS)
                     EditButton()
+                    #endif
                     Menu {
                         Button("Export M3U8") { exportPayload = store.exportM3U8(playlist) }
                         Button("Export XSPF") { exportPayload = store.exportXSPF(playlist) }
@@ -129,6 +131,8 @@ struct LocalPlaylistDetailView: View {
                         .navigationTitle("Exported Playlist")
                 }
             }
+        } else {
+            ContentUnavailableView("Playlist not found", systemImage: "music.note.list")
         }
     }
 

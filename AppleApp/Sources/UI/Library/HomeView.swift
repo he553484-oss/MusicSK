@@ -81,7 +81,16 @@ struct HomeView: View {
     private var content: some View {
         switch feed.phase {
         case .loading:
-            ScrollView { HomeFeedSkeleton() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    AudenSkeletonShelf(count: 4)
+                    ForEach(0..<4, id: \.self) { idx in
+                        AudenSkeletonRow(index: idx)
+                            .padding(.horizontal, Theme.Metrics.l)
+                    }
+                }
+                .padding(.vertical, 20)
+            }
         case .failed(let message):
             EmptyStateView(
                 icon: Image(.bchMusicNote),
@@ -95,6 +104,7 @@ struct HomeView: View {
                     if !auth.signedIn {
                         SignInBanner { auth.loginPresented = true }
                     }
+                    HomeAudenDJCard()
                     ForEach(Array(shelves.enumerated()), id: \.element.id) { index, shelf in
                         Group {
                             if index == 0, isRecentsShelf(shelf) {
@@ -423,5 +433,39 @@ private extension Array {
             index = end
         }
         return out
+    }
+}
+
+private struct HomeAudenDJCard: View {
+    @Environment(PlaybackController.self) private var controller
+    @State private var dj = AudenDJService.shared
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: dj.hasFishApiKey ? "waveform.circle.fill" : "sparkles")
+                .font(.title2)
+                .foregroundStyle(AudenAccentStore.shared.choice.color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Auden DJ")
+                    .font(.subheadline.weight(.semibold))
+                Text(dj.currentScript.isEmpty ? "Tap to announce the current track" : dj.currentScript)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Button(dj.isSpeaking ? "Speaking…" : "Announce") {
+                guard let current = controller.current else { return }
+                let nextIdx = controller.playingIndex + 1
+                let nextTrack = controller.queue.indices.contains(nextIdx) ? controller.queue[nextIdx] : nil
+                Task { await dj.announce(track: current, nextTrack: nextTrack) }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .tint(AudenAccentStore.shared.choice.color)
+            .disabled(controller.current == nil || dj.isSpeaking)
+        }
+        .padding(14)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous))
     }
 }

@@ -271,6 +271,14 @@ struct LibraryLandingView: View {
                     )
 
                     OnDeviceCard(
+                        title: "Local Playlists",
+                        subtitle: "\(LocalPlaylistStore.shared.playlists.count) playlist\(LocalPlaylistStore.shared.playlists.count == 1 ? "" : "s")",
+                        systemImage: "music.note.list",
+                        tintColor: AudenAccentStore.shared.choice.color,
+                        destination: LocalPlaylistsView()
+                    )
+
+                    OnDeviceCard(
                         title: "WebDAV",
                         subtitle: WebDavStore.shared.isConfigured ? "Connected" : "Not configured",
                         systemImage: "cloud.fill",

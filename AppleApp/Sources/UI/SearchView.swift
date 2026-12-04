@@ -900,9 +900,7 @@ struct SearchView: View {
                     if searchContinuationToken != nil {
                         Section {
                             HStack {
-                                Spacer()
-                                if loadingMore { ProgressView().controlSize(.small) }
-                                Spacer()
+                                if loadingMore { AudenSkeletonRow(index: 0).padding(.horizontal, Theme.Metrics.l) }
                             }
                             .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 12, trailing: 0))
                             .listRowBackground(Color.clear)
