@@ -38,7 +38,7 @@ jobs:
           cache: gradle
 
       - name: Install Rust targets
-        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+        run: rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
 
       - name: Cache Gradle, Cargo, and Rust target
         uses: actions/cache@v4
@@ -55,7 +55,7 @@ jobs:
         run: CONFIG=release scripts/build-shared-framework.sh
 
       - name: Build Rust native-core
-        run: NATIVE_TARGETS="aarch64-apple-ios aarch64-apple-ios-sim" scripts/build-native-core.sh
+        run: NATIVE_TARGETS="aarch64-apple-darwin aarch64-apple-ios" scripts/build-native-core.sh
 
       - name: Generate Xcode project
         run: xcodegen generate --spec AppleApp/project.yml
