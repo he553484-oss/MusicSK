@@ -9,11 +9,39 @@ import SwiftUI
 /// tap that destroys a file is not a tap that should land by accident.
 struct DownloadManagerView: View {
     private var store: DownloadStore { DownloadStore.shared }
+    @State private var organizer = DownloadOrganizer.shared
+    @State private var matcher = LocalTrackMatcher.shared
     @Environment(ToastCenter.self) private var toast
 
     var body: some View {
         NavigationStack {
             List {
+                Section("Organizer & Queue") {
+                    Toggle("Pause download queue", isOn: $organizer.isPaused)
+                    Stepper("Max concurrent: \(organizer.maxConcurrency)", value: $organizer.maxConcurrency, in: 1...4)
+                    TextField("Folder template", text: $organizer.folderTemplate)
+                        .font(.caption.monospaced())
+                        .autocorrectionDisabled()
+                }
+                Section("Local File Linking") {
+                    HStack {
+                        Text("Linked tracks")
+                        Spacer()
+                        Text("\(matcher.links.count)").foregroundStyle(.secondary)
+                    }
+                    Button("Identify & link local tracks") {
+                        let locals = LocalLibrary.shared.tracks
+                        var linked = 0
+                        for job in store.jobs where job.status == .done {
+                            if let vid = job.entry.videoId,
+                               let found = matcher.matchLocalTrack(videoId: vid, title: job.entry.title, artist: job.entry.artist, in: locals) {
+                                matcher.bind(videoId: vid, localPath: found.path)
+                                linked += 1
+                            }
+                        }
+                        toast.show("Linked \(linked) track\(linked == 1 ? "" : "s")", kind: .info)
+                    }
+                }
                 if store.jobs.isEmpty && store.items.isEmpty {
                     Text("No downloads yet. Save a track from Now Playing or a collection menu.")
                         .foregroundStyle(.secondary)
