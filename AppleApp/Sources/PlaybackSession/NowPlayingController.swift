@@ -8,7 +8,9 @@ import UIKit
 import MediaPlayer
 import BitChordShared
 #if os(iOS)
+#if canImport(NowPlaying)
 import NowPlaying
+#endif
 import AVFoundation
 #if DEBUG
 import Synchronization
@@ -44,6 +46,7 @@ final class NowPlayingController {
 #if os(iOS)
         NowPlayingActivityController.endLegacyActivities()
         if #available(iOS 26, *) { observeArtworkPolicy() }
+#if canImport(NowPlaying)
         if #available(iOS 27, *) {
             resetModernModel()
             // iOS 27+: metadata and commands live EXCLUSIVELY on the
@@ -54,6 +57,7 @@ final class NowPlayingController {
             // MPRemoteCommandCenter ... for local playback"). No MP handlers here.
             return
         }
+#endif
         DispatchQueue.main.async {
             UIApplication.shared.beginReceivingRemoteControlEvents()
         }
@@ -105,7 +109,7 @@ final class NowPlayingController {
     var onPrevious: (() -> Void)?
     var onSeek: ((Double) -> Void)?
 
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
     @available(iOS 27, *)
     private func resetModernModel() {
         let model = ModernNowPlaying()
@@ -125,7 +129,7 @@ final class NowPlayingController {
     func prepareForPlayback(id: String, title: String, artist: String, album: String? = nil, duration: Double,
                             artworkData: Data?, thumbnailUrl: String?, position: Double,
                             canNext: Bool, canPrevious: Bool, canSeek: Bool) {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             prepareMetadata(for: id)
             model.prepare(id: id, title: title, artist: artist, album: album, duration: duration,
@@ -141,7 +145,7 @@ final class NowPlayingController {
         prepareMetadata(for: id)
         // iOS 27 publishes exclusively through the MediaSession (see init:
         // mixing in MPNowPlayingInfoCenter yields undefined behavior).
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.update(id: id, title: title, artist: artist, album: album, duration: duration,
                          artworkData: artworkData, thumbnailUrl: thumbnailUrl,
@@ -177,7 +181,7 @@ final class NowPlayingController {
     }
 
     func updateCommands(canNext: Bool, canPrevious: Bool, canSeek: Bool) {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.canNext = canNext
             model.canPrevious = canPrevious
@@ -194,7 +198,7 @@ final class NowPlayingController {
     /// A native progress clock interpolates between anchors. Periodic engine
     /// samples are needed only to correct observable drift.
     func synchronizePosition(_ position: Double) {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.synchronizePosition(position)
             return
@@ -205,7 +209,7 @@ final class NowPlayingController {
     }
 
     func update(position: Double) {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.updatePosition(position)
             return
@@ -219,7 +223,7 @@ final class NowPlayingController {
     }
 
     func updateRate(_ rate: Double, position: Double? = nil) {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.updateRate(rate, position: position)
             return
@@ -241,7 +245,7 @@ final class NowPlayingController {
 
     /// Called after audio activation and engine playback have succeeded.
     func playbackDidStart() {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.playbackDidStart()
         }
@@ -250,7 +254,7 @@ final class NowPlayingController {
     }
 
     func requestPrimaryIfPossible(reason: String = "foreground") {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.requestPrimaryIfPossible(reason: reason)
         }
@@ -258,7 +262,7 @@ final class NowPlayingController {
     }
 
     func audioSessionUnavailable() {
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.suspendClaims()
         }
@@ -267,7 +271,7 @@ final class NowPlayingController {
 
     func stop() {
         clearMetadata()
-#if os(iOS)
+#if os(iOS) && canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.stop()
             // A suspended framework call can retain the old representation.
@@ -375,6 +379,7 @@ final class NowPlayingController {
         installAnimatedClips([:])
         guard let source = allowedSource else { return }
         let shapes: Set<NowPlayingArtworkShape>
+#if canImport(NowPlaying)
         if #available(iOS 27, *) {
             shapes = Set(AnimatedArtwork.compatibleAspectRatios.compactMap {
                 switch $0 {
@@ -387,6 +392,10 @@ final class NowPlayingController {
             let keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
             shapes = Set(NowPlayingArtworkShape.allCases.filter { keys.contains($0.mediaPlayerKey) })
         }
+#else
+        let keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+        shapes = Set(NowPlayingArtworkShape.allCases.filter { keys.contains($0.mediaPlayerKey) })
+#endif
         guard !shapes.isEmpty else { return }
         artworkTaskAllowsDownload = allowDownload
         artworkTask = Task(priority: .utility) { [weak self] in
@@ -402,10 +411,12 @@ final class NowPlayingController {
     private func installAnimatedClips(_ clips: [NowPlayingArtworkShape: NowPlayingClip]) {
         guard clips.mapValues(\.id) != installedClips.mapValues(\.id) else { return }
         installedClips = clips
+#if canImport(NowPlaying)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.animatedClips = clips
             return
         }
+#endif
 
         let center = MPNowPlayingInfoCenter.default()
         var info = center.nowPlayingInfo
@@ -530,6 +541,7 @@ private extension NowPlayingArtworkShape {
 /// iOS 27 publishes an explicit media session, including its playback state.
 /// Keep it separate from the legacy MediaPlayer path: Apple says not to publish
 /// the same local playback through both APIs.
+#if canImport(NowPlaying)
 @available(iOS 27, *)
 @Observable
 @MainActor
@@ -884,6 +896,7 @@ private final class ModernNowPlayingSession: NowPlayingSessionDriver {
         }
     }
 }
+#endif
 #endif
 
 /// Publishes the widget snapshot into the App Group container
