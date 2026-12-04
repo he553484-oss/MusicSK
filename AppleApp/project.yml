@@ -183,7 +183,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.musicsk.player
         PRODUCT_NAME: Musicsk
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LIVECONTAINER"
-        OTHER_LDFLAGS: "$(inherited) -weak_framework MusicUnderstanding"
     sources:
       - path: Sources
         excludes:
@@ -217,8 +216,6 @@ targets:
       - sdk: AVKit.framework
       - sdk: AVFoundation.framework
       - sdk: CoreMotion.framework
-      - sdk: MusicUnderstanding.framework
-        weak: true
       - sdk: Speech.framework
     info:
       path: Musicsk-LiveContainer-Info.plist
