@@ -439,6 +439,7 @@ private extension Array {
 private struct HomeAudenDJCard: View {
     @Environment(PlaybackController.self) private var controller
     @State private var dj = AudenDJService.shared
+    @State private var showDJ = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -448,24 +449,23 @@ private struct HomeAudenDJCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Auden DJ")
                     .font(.subheadline.weight(.semibold))
-                Text(dj.currentScript.isEmpty ? "Tap to announce the current track" : dj.currentScript)
+                Text(dj.currentScript.isEmpty ? "Tap to open DJ mode & mood mixes" : dj.currentScript)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
             Spacer()
-            Button(dj.isSpeaking ? "Speaking…" : "Announce") {
-                guard let current = controller.current else { return }
-                let nextIdx = controller.playingIndex + 1
-                let nextTrack = controller.queue.indices.contains(nextIdx) ? controller.queue[nextIdx] : nil
-                Task { await dj.announce(track: current, nextTrack: nextTrack) }
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .tint(AudenAccentStore.shared.choice.color)
-            .disabled(controller.current == nil || dj.isSpeaking)
+            Button("Open DJ") { showDJ = true }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .tint(AudenAccentStore.shared.choice.color)
         }
         .padding(14)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { showDJ = true }
+        .fullScreenCover(isPresented: $showDJ) {
+            DjNowPlayingScreen()
+        }
     }
 }

@@ -434,7 +434,7 @@ struct BitChordShortcuts: AppShortcutsProvider {
             intent: LikeCurrentSongIntent(),
             phrases: ["Like this song in \(.applicationName)"],
             shortTitle: "Like This Song",
-            systemImageName: "heart.fill"
+            systemImageName: "star.fill"
         )
         AppShortcut(
             intent: AddToQueueIntent(),

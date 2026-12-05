@@ -214,7 +214,14 @@ final class InnertubeFeed: Sendable {
 
     private func raw_library() async throws -> [FeedShelf] {
         try await withCheckedThrowingContinuation { continuation in
+            let lock = NSLock()
+            var resumed = false
             LibraryBridge.shared.library(callback: LibraryFeedAdapter { json, message in
+                lock.lock()
+                let already = resumed
+                resumed = true
+                lock.unlock()
+                guard !already else { return }
                 PlaybackDebugLog.shared.record("library bridge callback payload=\(json != nil)")
                 if let json {
                     do {

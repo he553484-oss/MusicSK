@@ -28,7 +28,7 @@ extension NowPlayingView {
                 translator: controller.lyricsTranslator,
                 trackId: controller.current?.id ?? "",
                 offsetMs: lyricsOffsetMs,
-                sourceVisible: true,
+                sourceVisible: false,
                 onChangeSource: { showLyricsSources = true },
                 onRevealControls: {},
                 onFocusLyrics: {},
@@ -224,7 +224,7 @@ extension NowPlayingView {
                 translator: controller.lyricsTranslator,
                 trackId: controller.current?.id ?? "",
                 offsetMs: lyricsOffsetMs,
-                sourceVisible: lyricsChrome == nil || lyricsControlsOpen,
+                sourceVisible: false,
                 chromeInsets: lyricsChrome,
                 sharePicking: sharePicking,
                 onSharePicking: { sharePicking = $0 },
@@ -236,6 +236,20 @@ extension NowPlayingView {
                 trackArtist: controller.current?.artist ?? "",
                 artworkData: controller.current?.artworkData,
                 artworkUrl: controller.current?.thumbnailUrl
+            )
+            .mask(
+                VStack(spacing: 0) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 28)
+                    Color.black
+                }
             )
         case .queue:
             UpNextPane(

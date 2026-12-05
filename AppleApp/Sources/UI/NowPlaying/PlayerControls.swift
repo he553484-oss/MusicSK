@@ -52,30 +52,32 @@ struct ToolbarVolumeSlider: View {
 
     private let trackWidth: CGFloat = 112
 
+    @State private var dragging = false
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: volume == 0 ? "speaker.slash.fill" : "speaker.fill")
                 .scaledFont(size: 12, weight: .semibold)
                 .frame(width: 16, height: 16)
             ZStack(alignment: .leading) {
+                let h: CGFloat = dragging ? 8 : 4
                 Capsule()
                     .fill(.quaternary)
-                    .frame(width: trackWidth, height: 4)
+                    .frame(width: trackWidth, height: h)
                 Capsule()
-                    .fill(.primary.opacity(0.55))
-                    .frame(width: max(4, trackWidth * volume), height: 4)
-                Circle()
-                    .fill(.primary)
-                    .frame(width: 10, height: 10)
-                    .offset(x: min(max(0, trackWidth * volume - 5), trackWidth - 10))
+                    .fill(.primary.opacity(0.75))
+                    .frame(width: max(h, trackWidth * volume), height: h)
             }
+            .animation(.spring(response: 0.24, dampingFraction: 0.85), value: dragging)
             .frame(width: trackWidth, height: 14)
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
+                        dragging = true
                         volume = min(max(0, g.location.x / trackWidth), 1)
                     }
+                    .onEnded { _ in dragging = false }
             )
         }
         .padding(.horizontal, 8)
@@ -138,3 +140,12 @@ final class SquareRoutePicker: NSView {
     }
 }
 #endif
+
+struct PlayerPressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.90 : 1.0)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}

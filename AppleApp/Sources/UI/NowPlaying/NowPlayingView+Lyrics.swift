@@ -57,26 +57,23 @@ extension NowPlayingView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if auth.signedIn, controller.current?.videoId != nil {
-                GlassCircleButton(
-                    icon: controller.isLiked ? .bchHeartFilled : .bchHeart,
-                    label: controller.isLiked ? "Remove Like" : "Like"
-                ) { controller.toggleLike() }
-            }
-            if controller.displayedLyrics.isEmpty {
-                moreMenu
-            } else {
-                // Upstream 89912638/aa5ff748: with lyrics up the header's
-                // three-dot becomes the share entry, since a card quotes *this*
-                // lyric — and becomes the way out while lines are picked.
-                GlassCircleButton(
-                    system: sharePicking ? "xmark" : "square.and.arrow.up",
-                    label: sharePicking ? "Stop picking lyrics" : "Share lyrics"
-                ) {
+                Button {
                     Haptics.play(.tap)
-                    sharePicking.toggle()
+                    controller.toggleLike()
+                } label: {
+                    Image(systemName: controller.isLiked ? "star.fill" : "star")
+                        .scaledFont(size: 18, weight: .semibold)
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
                 }
-                .help(sharePicking ? "Stop picking lyrics" : "Share lyrics")
+                .buttonStyle(.plain)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                .symbolEffect(.bounce, value: !reduceMotion && controller.isLiked)
+                .accessibilityLabel(controller.isLiked ? "Quitar de favoritos" : "Favorito")
+                .padding(.trailing, 4)
             }
+            moreMenu
         }
         .padding(.horizontal, 24)
         .padding(.top, LyricStyle.headerTopPadding)

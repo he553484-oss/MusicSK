@@ -65,10 +65,13 @@ struct UpNextPane: View {
                 }
                 Spacer()
                 if !manualUpcoming.isEmpty || !autoplayUpcoming.isEmpty {
-                    Button("Clear") { controller.clearUpcoming() }
-                        .buttonStyle(.plain)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                    Button("Borrar") {
+                        Haptics.play(.tap)
+                        controller.clearUpcoming()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.85))
                 }
             }
             .padding(.horizontal, 24)
@@ -132,8 +135,8 @@ struct UpNextPane: View {
                                         .font(.headline.weight(.medium))
                                         .foregroundStyle(.white)
                                     Text(autoplayUpcoming.isEmpty
-                                         ? "Similar music will keep playing"
-                                         : "Similar music, selected to play next")
+                                         ? "Música similar seguirá sonando"
+                                         : "Música similar seleccionada para reproducir después")
                                         .font(.callout)
                                         .foregroundStyle(.white.opacity(0.55))
                                 }
@@ -383,13 +386,20 @@ struct UpNextPane: View {
             .disabled(controller.current == nil)
             Spacer(minLength: 0)
             if auth.signedIn, controller.current?.videoId != nil {
-                GlassCircleButton(
-                    system: controller.isLiked ? "star.fill" : "star",
-                    selected: controller.isLiked,
-                    label: controller.isLiked ? "Remove Like" : "Like"
-                ) { controller.toggleLike() }
+                Button {
+                    Haptics.play(.tap)
+                    controller.toggleLike()
+                } label: {
+                    Image(systemName: controller.isLiked ? "star.fill" : "star")
+                        .scaledFont(size: 18, weight: .semibold)
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .symbolEffect(.bounce, value: !reduceMotion && controller.isLiked)
+                .accessibilityLabel(controller.isLiked ? "Quitar de favoritos" : "Favorito")
             }
             Menu {
                 if let current = controller.current {
@@ -397,10 +407,10 @@ struct UpNextPane: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .scaledFont(size: 13, weight: .semibold)
+                    .scaledFont(size: 16, weight: .semibold)
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
-                    .background(.white.opacity(0.14), in: Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("More")
@@ -470,9 +480,10 @@ private struct QueueModeControls: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(selected ? Color.black.opacity(0.8) : .white)
+                .foregroundStyle(selected ? Color.black.opacity(0.88) : .white)
                 .frame(maxWidth: .infinity, minHeight: 40)
-                .background(selected ? Color.white.opacity(0.68) : Color.white.opacity(0.13), in: Capsule())
+                .background(selected ? Color.white.opacity(0.92) : Color.white.opacity(0.14), in: Capsule())
+                .animation(.spring(response: 0.25, dampingFraction: 0.85), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))

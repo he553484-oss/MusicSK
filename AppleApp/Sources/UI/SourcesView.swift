@@ -68,6 +68,8 @@ struct SourcesView: View {
                 orderFooter
             }
 
+            MonochromeSettingsSection()
+
             Section {
                 webDavRow
             } header: {
@@ -658,4 +660,43 @@ private final class NoReply: SourceResolverBridgeActionCallback {
 /// *which* connection, and a ceiling on its own cannot say that.
 private var isMetered: Bool {
     SourceResolverBridge.shared.activeConnectionIsMetered()
+}
+
+private struct MonochromeSettingsSection: View {
+    @State private var monochrome = MonochromeSource.shared
+    @State private var statusMessage: String? = nil
+    @State private var testing = false
+
+    var body: some View {
+        Section {
+            Toggle("Enable Monochrome (Lossless)", isOn: $monochrome.isEnabled)
+            TextField("Server URL (e.g. https://monochrome.example.com)", text: $monochrome.serverURL)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                #endif
+            HStack {
+                Button(testing ? "Testing…" : "Test connection") {
+                    testing = true
+                    Task {
+                        let res = await monochrome.health()
+                        statusMessage = res.message
+                        testing = false
+                    }
+                }
+                .disabled(testing || monochrome.normalizedBaseURL == nil)
+                Spacer()
+                if let statusMessage {
+                    Text(statusMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Monochrome (Auden Lossless)")
+        } footer: {
+            Text("Optional lossless FLAC/AAC server compatible with Auden's Monochrome provider.")
+        }
+    }
 }

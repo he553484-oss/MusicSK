@@ -69,13 +69,19 @@ object LibraryBridge {
 
     fun library(callback: FeedCallback) {
         val generation = Innertube.sessionGeneration
+        var delivered = false
+        fun finish(payload: String?, err: String?) {
+            if (delivered) return
+            delivered = true
+            callback.onResult(payload, err)
+        }
         bridgeScope.launch {
             try {
                 Innertube.checkSession(generation)
                 Innertube.ensureSessionScope()
                 if (Innertube.cookie == null) {
                     Innertube.checkSession(generation)
-                    callback.onResult(
+                    finish(
                         json.encodeToString(HomeFeed.serializer(), HomeFeed(emptyList())),
                         null,
                     )
@@ -84,18 +90,24 @@ object LibraryBridge {
                 val shelves = coroutineScope {
                     FEEDS.map { (title, browseId) ->
                         async {
-                            val items = InnertubeParser.parseLibraryItems(Innertube.browse(browseId))
+                            val items = try {
+                                InnertubeParser.parseLibraryItems(Innertube.browse(browseId))
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Throwable) {
+                                emptyList()
+                            }
                             HomeShelf(title, items)
                         }
                     }.awaitAll().filter { it.items.isNotEmpty() }
                 }
                 Innertube.checkSession(generation)
-                callback.onResult(
+                finish(
                     json.encodeToString(HomeFeed.serializer(), HomeFeed(shelves)),
                     null,
                 )
             } catch (e: Throwable) {
-                callback.onResult(null, e.message ?: e.toString())
+                finish(null, e.message ?: e.toString())
             }
         }
     }

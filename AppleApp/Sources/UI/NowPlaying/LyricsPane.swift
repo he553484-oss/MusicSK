@@ -84,7 +84,7 @@ struct LyricsPane: View {
     #endif
     /// Bound the quote by characters so a short line does not use up the same
     /// budget as a long one. Count the original text that the card quotes.
-    private let maxSharedCharacters = 250
+    private let maxSharedCharacters = 150
 
     private var selectedCharacterCount: Int {
         selection.reduce(0) { $0 + shareText(at: $1).count }
@@ -464,49 +464,47 @@ struct LyricsPane: View {
     /// The quote bar: what has been picked, and the way to share it.
     private var shareBar: some View {
         HStack(spacing: 10) {
-            Text("\(selectedCharacterCount)/\(maxSharedCharacters) characters")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.white.opacity(0.8))
+            Text("\(selection.count) \(selection.count == 1 ? "línea seleccionada" : "líneas seleccionadas") · \(selectedCharacterCount) de \(maxSharedCharacters) caracteres")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.white.opacity(0.88))
+                .lineLimit(1)
             Spacer(minLength: 0)
             if let shareImage {
                 Menu {
-                    Button("Standard card") { selectStoryCardFormat(false) }
-                    Button("Story · 9:16") { selectStoryCardFormat(true) }
+                    Button("Tarjeta estándar") { selectStoryCardFormat(false) }
+                    Button("Historia · 9:16") { selectStoryCardFormat(true) }
                 } label: {
-                    Label(storyCardFormat ? "9:16" : "Card", systemImage: "aspectratio")
+                    Label(storyCardFormat ? "9:16" : "Tarjeta", systemImage: "aspectratio")
                 }
                 .font(.caption.weight(.semibold))
-                .accessibilityLabel("Share card format")
-                .help(storyCardFormat ? "Story format, 9:16" : "Standard card format")
+                .accessibilityLabel("Formato de tarjeta")
                 #if os(iOS)
                 Button(action: saveShareCardToPhotos) {
                     Image(systemName: "square.and.arrow.down")
                 }
                 .disabled(shareImageData == nil)
-                .accessibilityLabel("Save to Photos")
-                .help("Save to Photos")
+                .accessibilityLabel("Guardar en Fotos")
                 #endif
                 ShareLink(
                     item: shareImage,
                     preview: SharePreview(
-                        trackTitle.isEmpty ? "Lyrics" : "\(trackTitle) — lyrics",
+                        trackTitle.isEmpty ? "Letras" : "\(trackTitle) — letras",
                         image: shareImage
                     )
                 ) {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label("Compartir", systemImage: "square.and.arrow.up")
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.white)
             } else if selection.isEmpty {
-                // An armed pick with nothing in it yet: say what to do rather
-                // than spin a card that does not exist.
-                Text("Pick lines to share")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.6))
+                Text("Elige líneas para compartir")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.65))
             } else {
                 ProgressView().controlSize(.small).tint(.white)
             }
-            Button("Done") {
+            Button("Listo") {
+                Haptics.play(.tap)
                 selection.removeAll()
                 shareImage = nil
                 shareImageData = nil
@@ -518,7 +516,7 @@ struct LyricsPane: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.white.opacity(0.10), in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
         .task(id: shareCardKey) { renderShareCard() }
     }
 

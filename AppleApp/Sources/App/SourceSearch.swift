@@ -11,7 +11,9 @@ final class SourceSearch: Sendable {
     static let shared = SourceSearch()
 
     func addons(_ query: String) async throws -> [SearchHitDTO] {
-        try await withCheckedThrowingContinuation { continuation in
+        async let monochromeHits = fetchMonochromeHits(query)
+
+        let bridgeHits: [SearchHitDTO] = try await withCheckedThrowingContinuation { continuation in
             SourceBridge.shared.searchAddons(
                 query: query,
                 callback: AddonRowsAdapter { json, message in
@@ -27,6 +29,32 @@ final class SourceSearch: Sendable {
                         continuation.resume(throwing: AddonSearchError(message: message ?? "addon search failed"))
                     }
                 }
+            )
+        }
+        return await monochromeHits + bridgeHits
+    }
+
+    @MainActor
+    private func fetchMonochromeHits(_ query: String) async -> [SearchHitDTO] {
+        guard MonochromeSource.shared.isAvailable else { return [] }
+        let tracks = await MonochromeSource.shared.search(query: query, limit: 15)
+        return tracks.map { t in
+            let dur = t.durationSeconds.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }
+            return SearchHitDTO(
+                kind: "song",
+                videoId: "monochrome:\(t.id)",
+                title: t.title,
+                subtitle: t.artist,
+                thumbnailUrl: t.artworkURL,
+                durationText: dur,
+                albumName: nil,
+                browseId: nil,
+                browseType: nil,
+                artistId: nil,
+                albumId: nil,
+                isVideo: false,
+                setVideoId: nil,
+                sourceQuality: "Lossless"
             )
         }
     }

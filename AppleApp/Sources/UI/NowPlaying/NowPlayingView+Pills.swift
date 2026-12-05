@@ -55,18 +55,22 @@ extension NowPlayingView {
             .animation(.easeInOut(duration: 0.3), value: current?.id)
             Spacer(minLength: 10)
             if auth.signedIn, current?.videoId != nil {
-                GlassCircleButton(
-                    system: controller.isLiked ? "star.fill" : "star",
-                    selected: controller.isLiked,
-                    label: controller.isLiked ? "Remove from Liked" : "Like"
-                ) {
+                Button {
                     Haptics.play(.tap)
                     controller.toggleLike()
+                } label: {
+                    Image(systemName: controller.isLiked ? "star.fill" : "star")
+                        .scaledFont(size: 18, weight: .semibold)
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .symbolEffect(.bounce, value: !reduceMotion && controller.isLiked)
+                .accessibilityLabel(controller.isLiked ? "Quitar de favoritos" : "Favorito")
                 .help(controller.isLiked ? "Remove from Liked Music" : "Like")
-                .padding(.trailing, 8)
+                .padding(.trailing, 4)
             }
             moreMenu
         }
@@ -154,10 +158,11 @@ extension NowPlayingView {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 26, height: 26)
-                .foregroundStyle(.white.opacity(selected ? 1 : 0.75))
+                .foregroundStyle(selected ? Color.black.opacity(0.88) : .white.opacity(0.78))
                 .frame(width: 44, height: 44)
-                .background(.white.opacity(selected ? 0.2 : 0), in: Circle())
-                .contentShape(Circle())
+                .background(selected ? Color.white.opacity(0.92) : Color.clear, in: Capsule())
+                .contentShape(Capsule())
+                .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

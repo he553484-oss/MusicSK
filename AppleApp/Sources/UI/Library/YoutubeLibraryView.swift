@@ -116,7 +116,8 @@ struct YoutubeLibraryView: View {
     /// tile counts against the cap.
     private func displayItems(_ shelf: FeedShelf) -> [ShelfCard] {
         let cap = isPlaylistsShelf(shelf) ? 4 : 5
-        return Array(shelf.items.prefix(cap))
+        var seen = Set<String>()
+        return Array(shelf.items.lazy.filter { seen.insert($0.id).inserted }.prefix(cap))
     }
 
     private func isPlaylistsShelf(_ shelf: FeedShelf) -> Bool {

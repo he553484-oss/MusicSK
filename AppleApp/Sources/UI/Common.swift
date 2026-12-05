@@ -981,7 +981,7 @@ struct SongRow: View {
                     // `rate` directly and discard the answer.
                     controller.toggleLike(videoId: vid)
                 } label: {
-                    Label(LibraryActions.cachedLike(vid) == "LIKE" ? "Unlike" : "Like", systemImage: LibraryActions.cachedLike(vid) == "LIKE" ? "heart.fill" : "heart")
+                    Label(LibraryActions.cachedLike(vid) == "LIKE" ? "Unlike" : "Like", systemImage: LibraryActions.cachedLike(vid) == "LIKE" ? "star.fill" : "star")
                 }
                 .tint(.pink)
             }

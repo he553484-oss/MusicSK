@@ -31,7 +31,7 @@ struct MiniPlayerView: View {
                 Spacer(minLength: 0)
                 if controller.current != nil {
                     Button { controller.toggleLike() } label: {
-                        Image(systemName: controller.isLiked ? "heart.fill" : "heart")
+                        Image(systemName: controller.isLiked ? "star.fill" : "star")
                             .foregroundStyle(controller.isLiked ? Color.accentColor : .secondary)
                     }
                     .buttonStyle(.plain)

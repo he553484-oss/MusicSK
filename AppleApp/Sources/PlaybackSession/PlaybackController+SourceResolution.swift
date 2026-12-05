@@ -119,6 +119,21 @@ extension PlaybackController {
                 clientName: "cache", origin: .cache, youtubeVideoId: metadata?.youtubeVideoId), leftover: nil)
             }
         }
+        if entry.source.hasPrefix("monochrome:") || entry.id.hasPrefix("monochrome:") {
+            let id = entry.source.hasPrefix("monochrome:") ? String(entry.source.dropFirst(11)) : String(entry.id.dropFirst(11))
+            if let hit = await MonochromeSource.shared.resolveStream(trackId: id) {
+                await latencyResolved?(ProcessInfo.processInfo.systemUptime, "cold", "Monochrome")
+                return ResolveOutcome(
+                    source: ResolvedSource(
+                        source: hit.url, headers: hit.headers, kbps: hit.kbps,
+                        lossless: hit.lossless, codec: hit.codec,
+                        durationSec: hit.durationSeconds, origin: .substitute
+                    ),
+                    leftover: nil
+                )
+            }
+            throw InnertubeStreamResolver.StreamError(message: String(localized: "Monochrome did not provide a playable source for this song."))
+        }
         if entry.source.hasPrefix("saavn:") || entry.id.hasPrefix("saavn:") {
             let id = entry.source.hasPrefix("saavn:") ? String(entry.source.dropFirst(6)) : String(entry.id.dropFirst(6))
             switch await JioSaavn.resolveStream(for: id) {

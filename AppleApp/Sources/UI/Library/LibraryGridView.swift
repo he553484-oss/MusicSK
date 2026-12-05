@@ -27,7 +27,8 @@ struct LibraryGridView: View {
     }
 
     private var sortedAndFilteredItems: [ShelfCard] {
-        var result = items
+        var seen = Set<String>()
+        var result = items.filter { seen.insert($0.id).inserted }
         if !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let q = searchQuery.lowercased()
             result = result.filter {

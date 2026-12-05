@@ -119,8 +119,10 @@ struct LibraryLandingView: View {
             LazyVGrid(columns: grid.columns, alignment: .leading, spacing: 18) {
                 ForEach(0..<min(grid.count * 2, 6), id: \.self) { _ in
                     VStack(alignment: .leading, spacing: 8) {
-                        SkeletonBlock(height: grid.side, cornerRadius: 10)
-                        SkeletonBlock(height: 14, cornerRadius: 4).frame(width: grid.side * 0.72)
+                        AudenSkeletonBox(cornerRadius: 10)
+                            .frame(height: grid.side)
+                        AudenSkeletonBox(cornerRadius: 4)
+                            .frame(width: grid.side * 0.72, height: 14)
                     }
                 }
             }

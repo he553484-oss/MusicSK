@@ -88,14 +88,10 @@ extension NowPlayingView {
                         .fill(.white.opacity(0.22))
                         .frame(height: trackHeight)
                     Capsule()
-                        .fill(.white.opacity(0.75))
+                        .fill(.white.opacity(0.82))
                         .frame(width: max(trackHeight, x), height: trackHeight)
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 10, height: 10)
-                        .offset(x: min(max(0, x - 5), w - 10))
-                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                 }
+                .animation(.spring(response: 0.24, dampingFraction: 0.85), value: volumeDragging)
                 .frame(height: geo.size.height)
                 .contentShape(.rect)
                 .gesture(
@@ -155,7 +151,7 @@ extension NowPlayingView {
                     .scaleEffect(y: 0.85)
                     .playerGlyph()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayerPressButtonStyle())
             .disabled(!controller.canPlayPrevious)
             .help("Previous")
             .accessibilityLabel("Previous track")
@@ -181,7 +177,7 @@ extension NowPlayingView {
                 .frame(width: 92, height: 92)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayerPressButtonStyle())
             .disabled(controller.current == nil && !controller.isBuffering)
             .help(controller.isPlaying ? "Pause" : "Play")
             .accessibilityLabel(controller.isBuffering ? "Buffering" : (controller.isPlaying ? "Pause" : "Play"))
@@ -197,7 +193,7 @@ extension NowPlayingView {
                     .scaleEffect(y: 0.85)
                     .playerGlyph()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlayerPressButtonStyle())
             .disabled(!controller.canPlayNext)
             .help("Next")
             .accessibilityLabel("Next track")
@@ -249,15 +245,23 @@ extension NowPlayingView {
             #endif
             if !controller.displayedLyrics.isEmpty {
                 Divider()
+                Button("Cambiar fuente de letra…") { showLyricsSources = true }
+                Button(sharePicking ? "Terminar selección" : "Compartir letras") {
+                    Haptics.play(.tap)
+                    if pane != .lyrics { pane = .lyrics }
+                    sharePicking.toggle()
+                }
                 Button("Lyrics Offset…") { showLyricsOffset = true }
+            } else {
+                Divider()
+                Button("Cambiar fuente de letra…") { showLyricsSources = true }
             }
         } label: {
             Image(systemName: "ellipsis")
-                .scaledFont(size: 15, weight: .semibold)
+                .scaledFont(size: 16, weight: .semibold)
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
-                .background(.white.opacity(0.18), in: Circle())
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("More")
