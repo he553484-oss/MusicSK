@@ -14,7 +14,8 @@ struct FeedShelf: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey { case title, items, subtitle }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        let rawTitle = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        title = rawTitle.caseInsensitiveCompare("Song mixes") == .orderedSame ? "Mezclas de canciones" : rawTitle
         items = try c.decodeIfPresent([ShelfCard].self, forKey: .items) ?? []
         subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle)
     }
@@ -214,7 +215,8 @@ final class InnertubeFeed: Sendable {
 
     @MainActor
     private func raw_library() async throws -> [FeedShelf] {
-        try await withCheckedThrowingContinuation { continuation in
+        PlaybackDebugLog.shared.record("library bridge request started")
+        return try await withCheckedThrowingContinuation { continuation in
             let lock = NSLock()
             var resumed = false
             LibraryBridge.shared.library(callback: LibraryFeedAdapter { json, message in
@@ -240,10 +242,11 @@ final class InnertubeFeed: Sendable {
                         PlaybackDebugLog.shared.record("library feed decoded shelves=\(shelves.count)")
                         continuation.resume(returning: shelves)
                     } catch {
-                        PlaybackDebugLog.shared.record("library feed decode failed")
+                        PlaybackDebugLog.shared.record("library feed decode failed: \(error.localizedDescription)")
                         continuation.resume(throwing: error)
                     }
                 } else {
+                    PlaybackDebugLog.shared.record("library bridge failed: \(message ?? "unknown")")
                     continuation.resume(throwing: FeedError(message: message ?? "library failed"))
                 }
             })
@@ -258,9 +261,17 @@ final class InnertubeFeed: Sendable {
         try await PageRequests.load("librarySongs", force: force) { try await self.raw_librarySongs() }
     }
 
+    @MainActor
     private func raw_librarySongs() async throws -> [YouTubeSong] {
         try await withCheckedThrowingContinuation { continuation in
+            let lock = NSLock()
+            var resumed = false
             LibraryBridge.shared.librarySongs(callback: LibraryFeedAdapter { json, message in
+                lock.lock()
+                let already = resumed
+                resumed = true
+                lock.unlock()
+                guard !already else { return }
                 PlaybackDebugLog.shared.record("library songs bridge callback payload=\(json != nil)")
                 if let json {
                     do {
@@ -277,7 +288,7 @@ final class InnertubeFeed: Sendable {
                         PlaybackDebugLog.shared.record("library songs decoded count=\(songs.count)")
                         continuation.resume(returning: songs)
                     } catch {
-                        PlaybackDebugLog.shared.record("library songs decode failed")
+                        PlaybackDebugLog.shared.record("library songs decode failed: \(error.localizedDescription)")
                         continuation.resume(throwing: error)
                     }
                 } else {

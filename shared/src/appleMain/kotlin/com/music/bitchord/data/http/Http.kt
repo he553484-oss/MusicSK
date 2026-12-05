@@ -79,10 +79,12 @@ import platform.Foundation.valueForHTTPHeaderField
 actual object Http {
 
     private val cookieJar: NSHTTPCookieStorage =
-        NSHTTPCookieStorage.sharedCookieStorageForGroupContainerIdentifier("group.app.bitchord.BitChord").also { jar ->
+        (runCatching {
+            NSHTTPCookieStorage.sharedCookieStorageForGroupContainerIdentifier("group.app.musicsk.player")
+        }.getOrNull() ?: NSHTTPCookieStorage.sharedHTTPCookieStorage).also { jar ->
             // Builds before 1.0.8 let YouTube's identity cookies settle here and
             // in the process-wide store the Swift side's requests used.
-            listOf(jar, NSHTTPCookieStorage.sharedHTTPCookieStorage).forEach { store ->
+            listOf(jar, NSHTTPCookieStorage.sharedHTTPCookieStorage).distinct().forEach { store ->
                 store.cookies?.filterIsInstance<NSHTTPCookie>()
                     ?.filterNot { CredentialPolicy.jarServes(it.domain.removePrefix(".")) }
                     ?.forEach { store.deleteCookie(it) }

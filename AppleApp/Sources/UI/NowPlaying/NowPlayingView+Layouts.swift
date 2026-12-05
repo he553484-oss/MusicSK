@@ -105,11 +105,12 @@ extension NowPlayingView {
                     }
                     if playerBackground == "original" && lyricBackdrop == .artwork && (compact || blurred) {
                         FullArtworkBlurBackdrop(entry: controller.current)
+                            .blur(radius: pane == .queue ? 36 : 0)
                             .opacity(blurred ? 1 : 0)
                             .animation(Motion.playerPane(reduceMotion), value: blurred)
                     }
                     if pane == .queue {
-                        Color.black.opacity(0.38)
+                        Color.black.opacity(0.55)
                             .background(.ultraThinMaterial)
                             .transition(.opacity)
                     }
@@ -158,7 +159,17 @@ extension NowPlayingView {
         let showsDeck = !showsLyrics || lyricsControlsOpen
         return ZStack(alignment: .top) {
             if showsLyrics {
-                panel(lyricsChrome: EdgeInsets(top: max(lyricsHeaderHeight, PlayerLayout.sleeveCollapsedSide + 22), leading: 0, bottom: lyricsDeckHeight, trailing: 0))
+                let topOffset = max(lyricsHeaderHeight, PlayerLayout.sleeveCollapsedSide + 22)
+                panel(lyricsChrome: EdgeInsets(top: 12, leading: 0, bottom: lyricsDeckHeight, trailing: 0))
+                    .mask(
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 28)
+                            Color.black
+                        }
+                    )
+                    .clipped()
+                    .padding(.top, topOffset)
                     .transition(.opacity)
             }
 

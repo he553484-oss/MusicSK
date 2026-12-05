@@ -51,18 +51,25 @@ object LibraryBridge {
                 Innertube.ensureSessionScope()
                 if (Innertube.cookie == null) {
                     Innertube.checkSession(generation)
-                    callback.onResult(
-                        json.encodeToString(ListSerializer(Song.serializer()), emptyList()),
-                        null,
-                    )
+                    val empty = json.encodeToString(ListSerializer(Song.serializer()), emptyList())
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        callback.onResult(empty, null)
+                    }
                     return@launch
                 }
                 val songs = InnertubeParser.collectSongsDeep(Innertube.browse(LIBRARY_SONGS))
                     .distinctBy { it.videoId }
                 Innertube.checkSession(generation)
-                callback.onResult(json.encodeToString(ListSerializer(Song.serializer()), songs), null)
+                val encoded = json.encodeToString(ListSerializer(Song.serializer()), songs)
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    callback.onResult(encoded, null)
+                }
             } catch (e: Throwable) {
-                callback.onResult(null, e.message ?: e.toString())
+                runCatching {
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        callback.onResult(null, e.message ?: e.toString())
+                    }
+                }
             }
         }
     }
@@ -73,8 +80,10 @@ object LibraryBridge {
         suspend fun finish(payload: String?, err: String?) {
             if (delivered) return
             delivered = true
-            kotlinx.coroutines.withContext(Dispatchers.Main) {
-                callback.onResult(payload, err)
+            runCatching {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    callback.onResult(payload, err)
+                }
             }
         }
         bridgeScope.launch {

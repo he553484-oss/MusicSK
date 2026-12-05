@@ -8,6 +8,7 @@ struct SystemVolumeRow: View {
     var hugsGlyphs: Bool
     var onEditingChanged: (Bool) -> Void
     @State private var volume = AVAudioSession.sharedInstance().outputVolume
+    @State private var targetVolume: Float?
     @State private var editing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,16 +16,62 @@ struct SystemVolumeRow: View {
         HStack(spacing: 10) {
             speaker(volume == 0 ? "speaker.slash.fill" : "speaker.fill",
                     alignment: hugsGlyphs ? .leading : .center)
-            SystemVolumeSlider(onVolumeChanged: { volume = $0 }, onEditingChanged: { active in
-                editing = active
-                onEditingChanged(active)
-            })
-                .frame(maxWidth: .infinity)
-                .frame(height: 24)
-                .scaleEffect(x: 1, y: editing && !reduceMotion ? 1.35 : 1)
-                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.88), value: editing)
+            GeometryReader { geo in
+                let width = max(1, geo.size.width)
+                let fraction = CGFloat(min(max(targetVolume ?? volume, 0), 1))
+                let barHeight: CGFloat = editing ? 11 : 7
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(0.24))
+                        .frame(height: barHeight)
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(editing ? 0.96 : 0.85))
+                        .frame(width: max(barHeight, width * fraction), height: barHeight)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if !editing {
+                                editing = true
+                                onEditingChanged(true)
+                            }
+                            let next = Float(min(max(value.location.x / width, 0), 1))
+                            targetVolume = next
+                            volume = next
+                        }
+                        .onEnded { value in
+                            let next = Float(min(max(value.location.x / width, 0), 1))
+                            targetVolume = next
+                            volume = next
+                            editing = false
+                            onEditingChanged(false)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                if !editing { targetVolume = nil }
+                            }
+                        }
+                )
+                .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82), value: editing)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 28)
+            .background(
+                SystemVolumeBridge(targetVolume: targetVolume, onVolumeChanged: { actual in
+                    if !editing {
+                        volume = actual
+                    }
+                })
+                .frame(width: 1, height: 1)
+                .opacity(0.01)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            )
             speaker("speaker.wave.3.fill", alignment: hugsGlyphs ? .trailing : .center)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Volume")
+        .accessibilityValue("\(Int((volume * 100).rounded()))%")
     }
 
     private func speaker(_ symbol: String, alignment: Alignment) -> some View {
@@ -37,122 +84,77 @@ struct SystemVolumeRow: View {
     }
 }
 
-/// Keep the native control visible so iOS owns the adjustment, route support,
-/// hardware button updates and accessibility.
-private struct SystemVolumeSlider: UIViewRepresentable {
+private struct SystemVolumeBridge: UIViewRepresentable {
+    var targetVolume: Float?
     var onVolumeChanged: (Float) -> Void
-    var onEditingChanged: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onVolumeChanged: onVolumeChanged, onEditingChanged: onEditingChanged)
+        Coordinator(onVolumeChanged: onVolumeChanged)
     }
 
     func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: .zero)
+        let view = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
         view.showsVolumeSlider = true
         view.showsRouteButton = false
-        view.tintColor = .white
-        // MPVolumeView remains the visible, interactive system control. Only
-        // its public track and thumb images change; no app gain is involved.
-        let filled = Self.trackImage(UIColor.white.withAlphaComponent(0.85))
-        let remaining = Self.trackImage(UIColor.white.withAlphaComponent(0.28))
-        let thumb = UIImage()
-        for state: UIControl.State in [.normal, .highlighted, .selected] {
-            view.setMinimumVolumeSliderImage(filled, for: state)
-            view.setMaximumVolumeSliderImage(remaining, for: state)
-            view.setVolumeThumbImage(thumb, for: state)
-        }
-        Self.hideThumb(in: view, thumb: thumb)
-        DispatchQueue.main.async { Self.hideThumb(in: view, thumb: thumb) }
+        view.alpha = 0.01
+        view.isUserInteractionEnabled = false
         context.coordinator.connect(to: view)
         return view
     }
 
-    private static func hideThumb(in root: UIView, thumb: UIImage) {
-        for sub in root.subviews {
-            if let slider = sub as? UISlider {
-                slider.thumbTintColor = .clear
-                for state: UIControl.State in [.normal, .highlighted, .selected] {
-                    slider.setThumbImage(thumb, for: state)
-                }
-            }
-            hideThumb(in: sub, thumb: thumb)
-        }
-    }
-
-    private static func trackImage(_ color: UIColor) -> UIImage {
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 4)).image { _ in
-            color.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 8, height: 4), cornerRadius: 2).fill()
-        }
-        return image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2), resizingMode: .stretch)
-    }
-
     func updateUIView(_ uiView: MPVolumeView, context: Context) {
         context.coordinator.onVolumeChanged = onVolumeChanged
-        context.coordinator.onEditingChanged = onEditingChanged
-        Self.hideThumb(in: uiView, thumb: UIImage())
+        if let targetVolume {
+            context.coordinator.setSystemVolume(targetVolume, in: uiView)
+        }
     }
 
     static func dismantleUIView(_ uiView: MPVolumeView, coordinator: Coordinator) {
-        coordinator.disconnect(from: uiView)
+        coordinator.disconnect()
     }
 
     @MainActor
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject {
         var onVolumeChanged: (Float) -> Void
-        var onEditingChanged: (Bool) -> Void
         private var observation: NSKeyValueObservation?
-        private var editing = false
-        private lazy var touchObserver = UILongPressGestureRecognizer(
-            target: self, action: #selector(editingGestureChanged(_:))
-        )
+        private weak var cachedSlider: UISlider?
 
-        init(onVolumeChanged: @escaping (Float) -> Void, onEditingChanged: @escaping (Bool) -> Void) {
+        init(onVolumeChanged: @escaping (Float) -> Void) {
             self.onVolumeChanged = onVolumeChanged
-            self.onEditingChanged = onEditingChanged
         }
 
         func connect(to view: MPVolumeView) {
-            // The observation only updates the adjacent mute glyph.
+            cachedSlider = findSlider(in: view)
             observation = AVAudioSession.sharedInstance().observe(\.outputVolume, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in
                     guard let self, self.observation != nil else { return }
                     self.onVolumeChanged(AVAudioSession.sharedInstance().outputVolume)
                 }
             }
-            // Suspend lyric-control auto-hide while a hand rests on the
-            // control. The system's slider continues to handle the touch.
-            touchObserver.minimumPressDuration = 0
-            touchObserver.allowableMovement = .greatestFiniteMagnitude
-            touchObserver.cancelsTouchesInView = false
-            touchObserver.delaysTouchesBegan = false
-            touchObserver.delaysTouchesEnded = false
-            touchObserver.delegate = self
-            view.addGestureRecognizer(touchObserver)
         }
 
-        func disconnect(from view: MPVolumeView) {
-            observation?.invalidate()
-            observation = nil
-            let wasEditing = editing
-            editing = false
-            view.removeGestureRecognizer(touchObserver)
-            if wasEditing {
-                Task { @MainActor [onEditingChanged] in onEditingChanged(false) }
+        func setSystemVolume(_ value: Float, in view: MPVolumeView) {
+            let slider = cachedSlider ?? findSlider(in: view)
+            cachedSlider = slider
+            guard let slider else { return }
+            let clamped = min(max(value, 0), 1)
+            if abs(slider.value - clamped) > 0.002 {
+                slider.value = clamped
+                slider.sendActions(for: .valueChanged)
             }
         }
 
-        @objc private func editingGestureChanged(_ gesture: UIGestureRecognizer) {
-            let isEditing = gesture.state == .began || gesture.state == .changed
-            guard isEditing != editing else { return }
-            editing = isEditing
-            onEditingChanged(editing)
+        private func findSlider(in root: UIView) -> UISlider? {
+            for sub in root.subviews {
+                if let slider = sub as? UISlider { return slider }
+                if let nested = findSlider(in: sub) { return nested }
+            }
+            return nil
         }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            true
+        func disconnect() {
+            observation?.invalidate()
+            observation = nil
         }
     }
 }

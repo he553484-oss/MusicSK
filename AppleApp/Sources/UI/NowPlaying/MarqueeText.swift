@@ -40,12 +40,15 @@ struct Marquee<Content: View>: View {
 
     var body: some View {
         content
-            .fixedSize()
+            .lineLimit(1)
             .hidden()
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
-            // minWidth 0: without it the frame never goes below its child, so
-            // the full-length line widened the whole player column.
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .leading) {
+                content
+                    .fixedSize()
+                    .hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+            }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
             .overlay(alignment: .leading) {
                 TimelineView(MarqueeSchedule(
@@ -57,12 +60,13 @@ struct Marquee<Content: View>: View {
                         content.fixedSize()
                         if crawls { content.fixedSize() }
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                     .offset(x: left == nil ? 0 : -travel)
                     // Out to the end over what is left of the pass; back to the
                     // start at once, where the second copy stands in for the
                     // first so the jump cannot be seen.
                     .animation(left.map { .linear(duration: $0) }, value: left == nil)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .frame(width: boxWidth > 0 ? boxWidth : nil, alignment: .leading)
                     .mask(fadeMask(away: left != nil))
                 }
             }

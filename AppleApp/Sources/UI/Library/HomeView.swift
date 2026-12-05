@@ -375,7 +375,7 @@ private struct RecentTrackRow: View {
                     controller.playRadio(QueueEntry.youtube(
                         videoId: videoId, title: card.title, artist: card.subtitle ?? "",
                         thumbnailUrl: card.thumbnailUrl
-                    ), context: "Recents")
+                    ), context: "Recientes")
                 }
             } label: {
                 HStack(spacing: 12) {

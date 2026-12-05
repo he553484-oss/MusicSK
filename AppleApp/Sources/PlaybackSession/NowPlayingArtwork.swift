@@ -43,9 +43,9 @@ enum NowPlayingArtworkShape: String, CaseIterable, Sendable {
         let width = abs(size.width)
         let height = abs(size.height)
         guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
-        if width == height {
+        if abs(width - height) <= 2 {
             self = .square
-        } else if width * 4 == height * 3 {
+        } else if height > width {
             self = .tall
         } else {
             return nil

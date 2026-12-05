@@ -172,41 +172,90 @@ private struct MoodTile: View {
         Color(red: rgb.0, green: rgb.1, blue: rgb.2)
     }
 
+    private var displayTitle: String {
+        Self.spanishTitles[category.title.lowercased()] ?? category.title
+    }
+
+    private static let spanishTitles: [String: String] = [
+        "chill": "Relax",
+        "holiday": "Navidad",
+        "commute": "Trayecto",
+        "energy boosters": "Energía",
+        "energize": "Energía",
+        "feel good": "Buen humor",
+        "focus": "Concentración",
+        "gaming": "Gaming",
+        "party": "Fiesta",
+        "romance": "Romance",
+        "sad": "Melancolía",
+        "sleep": "Dormir",
+        "workout": "Entrenamiento",
+        "decades": "Décadas",
+        "kids & family": "Infantil y familia",
+        "kids": "Infantil",
+        "family": "Familia",
+        "classical": "Clásica",
+        "electronic": "Electrónica",
+        "indie & alternative": "Indie y alternativa",
+        "r&b & soul": "R&B y soul",
+        "folk & acoustic": "Folk y acústica",
+        "latin": "Latina",
+        "mexican": "Mexicana",
+        "regional mexican": "Regional mexicano",
+        "hip-hop": "Hip-Hop",
+        "rock": "Rock",
+        "pop": "Pop",
+        "jazz": "Jazz",
+        "metal": "Metal",
+        "country & americana": "Country",
+        "reggae & caribbean": "Reggae",
+        "african": "Africana",
+        "arabic": "Árabe",
+        "asian": "Asiática",
+        "blues": "Blues",
+        "christian & gospel": "Cristiana y gospel",
+        "soundtracks & musicals": "Bandas sonoras",
+        "iraqi": "Irakí",
+        "k-pop": "K-Pop",
+        "j-pop": "J-Pop",
+        "podcasts": "Podcasts",
+    ]
+
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            rgbColor(stripeRGB)
-            // The duotone: a grayscale cover multiplied by the ramp's span and
-            // added over the shadow tone is exactly the luminance ramp
-            // upstream's ColorMatrix maps, composed from two blend modes.
-            ZStack {
-                rgbColor(placeholderRGB)
-                if let url = category.thumbnailUrl {
-                    // The ramp's span: highlight minus shadow, per channel,
-                    // which the grayscale cover's luminance walks.
-                    let span = (
-                        max(0, highlightRGB.0 - shadowRGB.0),
-                        max(0, highlightRGB.1 - shadowRGB.1),
-                        max(0, highlightRGB.2 - shadowRGB.2)
-                    )
-                    ArtworkView(url: url, data: nil, fill: true)
-                        .grayscale(1)
-                        .colorMultiply(rgbColor(span))
-                        .blendMode(.plusLighter)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.leading, stripeFraction * 300)
-            // Pale stripes would swallow white type; a soft wash under the
-            // title keeps it legible.
+        ZStack(alignment: .bottomLeading) {
             LinearGradient(
-                colors: [.black.opacity(0.48), .black.opacity(0.16), .clear],
-                startPoint: .top,
-                endPoint: .init(x: 0.5, y: 0.72)
+                colors: [rgbColor(stripeRGB), rgbColor(placeholderRGB), rgbColor(shadowRGB)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
-            Text(category.title)
+            if let url = category.thumbnailUrl {
+                let span = (
+                    max(0, highlightRGB.0 - shadowRGB.0),
+                    max(0, highlightRGB.1 - shadowRGB.1),
+                    max(0, highlightRGB.2 - shadowRGB.2)
+                )
+                ArtworkView(url: url, data: nil, fill: true)
+                    .grayscale(1)
+                    .colorMultiply(rgbColor(span))
+                    .blendMode(.plusLighter)
+                    .opacity(0.65)
+                    .mask(
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.65), .black],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.28), .black.opacity(0.55)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            Text(displayTitle)
                 .font(.headline.bold())
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.45), radius: 6, x: 0, y: 1)
                 .lineLimit(2)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -214,7 +263,7 @@ private struct MoodTile: View {
         .aspectRatio(1.72, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .contentShape(.rect(cornerRadius: 18, style: .continuous))
-        .accessibilityLabel(category.title)
+        .accessibilityLabel(displayTitle)
     }
 }
 
