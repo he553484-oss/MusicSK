@@ -199,14 +199,14 @@ private struct MoodTile: View {
             // Pale stripes would swallow white type; a soft wash under the
             // title keeps it legible.
             LinearGradient(
-                colors: [.black.opacity(0.24), .clear],
+                colors: [.black.opacity(0.48), .black.opacity(0.16), .clear],
                 startPoint: .top,
-                endPoint: .init(x: 0.5, y: 0.62)
+                endPoint: .init(x: 0.5, y: 0.72)
             )
             Text(category.title)
                 .font(.headline.bold())
                 .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.35), radius: 6, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 1)
                 .lineLimit(2)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)

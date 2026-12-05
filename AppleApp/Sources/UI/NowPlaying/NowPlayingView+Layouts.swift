@@ -108,6 +108,11 @@ extension NowPlayingView {
                             .opacity(blurred ? 1 : 0)
                             .animation(Motion.playerPane(reduceMotion), value: blurred)
                     }
+                    if pane == .queue {
+                        Color.black.opacity(0.38)
+                            .background(.ultraThinMaterial)
+                            .transition(.opacity)
+                    }
                 }
                 .background(fill)
             }

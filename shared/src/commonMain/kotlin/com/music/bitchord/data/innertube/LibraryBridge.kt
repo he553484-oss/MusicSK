@@ -70,10 +70,12 @@ object LibraryBridge {
     fun library(callback: FeedCallback) {
         val generation = Innertube.sessionGeneration
         var delivered = false
-        fun finish(payload: String?, err: String?) {
+        suspend fun finish(payload: String?, err: String?) {
             if (delivered) return
             delivered = true
-            callback.onResult(payload, err)
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                callback.onResult(payload, err)
+            }
         }
         bridgeScope.launch {
             try {
@@ -102,10 +104,8 @@ object LibraryBridge {
                     }.awaitAll().filter { it.items.isNotEmpty() }
                 }
                 Innertube.checkSession(generation)
-                finish(
-                    json.encodeToString(HomeFeed.serializer(), HomeFeed(shelves)),
-                    null,
-                )
+                val encoded = json.encodeToString(HomeFeed.serializer(), HomeFeed(shelves))
+                finish(encoded, null)
             } catch (e: Throwable) {
                 finish(null, e.message ?: e.toString())
             }

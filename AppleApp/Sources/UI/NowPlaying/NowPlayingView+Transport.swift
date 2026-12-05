@@ -212,6 +212,29 @@ extension NowPlayingView {
     var moreMenu: some View {
         Menu {
             if let current = controller.current {
+                ControlGroup {
+                    if !current.isLocal {
+                        Button {
+                            Haptics.play(.tap)
+                            DownloadStore.shared.download(current)
+                        } label: {
+                            Label("Descargar", systemImage: "arrow.down.circle")
+                        }
+                    }
+                    if auth.signedIn, current.videoId != nil {
+                        Button {
+                            Haptics.play(.tap)
+                            controller.toggleLike()
+                        } label: {
+                            Label(controller.isLiked ? "Quitar" : "Favorito", systemImage: controller.isLiked ? "star.fill" : "star")
+                        }
+                    }
+                    if let vid = current.videoId, let shareURL = URL(string: "https://music.youtube.com/watch?v=\(vid)") {
+                        ShareLink(item: shareURL) {
+                            Label("Compartir", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
                 SongActionButtons(entry: current, showSleepTimer: true, showDebugLog: true)
             }
             // Keep the detailed route and pipeline available alongside the

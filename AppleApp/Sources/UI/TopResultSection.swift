@@ -156,7 +156,7 @@ struct TopResultSection: View {
                     )
                 }
             } label: {
-                Label("Add to Playlist", systemImage: "text.badge.plus")
+                Label("Agregar a playlist", systemImage: "text.badge.plus")
                     .font(.callout.weight(.semibold))
             }
             .buttonStyle(.bordered)

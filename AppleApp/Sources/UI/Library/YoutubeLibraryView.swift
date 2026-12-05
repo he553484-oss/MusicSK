@@ -100,7 +100,8 @@ struct YoutubeLibraryView: View {
     private func pinnedShelves(_ shelves: [FeedShelf]) -> [FeedShelf] {
         let pinned = PlatformSettings.shared.getString(key: "pinned_playlists", default: "")
             .split(separator: ",").map(String.init)
-        return shelves.map { shelf in
+        var seenShelfIDs = Set<String>()
+        return shelves.filter { seenShelfIDs.insert($0.id).inserted }.map { shelf in
             let items = shelf.items.sorted { a, b in
                 let ap = pinned.contains(a.browseId ?? "")
                 let bp = pinned.contains(b.browseId ?? "")

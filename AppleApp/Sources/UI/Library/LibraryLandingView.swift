@@ -113,7 +113,9 @@ struct LibraryLandingView: View {
         // The account can change before the replacement task gets its first
         // turn. Never render the preceding account's cards in that interval.
         let currentShelves = LibraryFeedDecoder.belongsToCurrentSession(dataGeneration, current: PageSession.generation()) ? shelves : []
-        let savedShelves = pinnedShelves(currentShelves).filter { !$0.items.isEmpty }
+        var seenShelfIDs = Set<String>()
+        let savedShelves = pinnedShelves(currentShelves)
+            .filter { !$0.items.isEmpty && seenShelfIDs.insert($0.id).inserted }
 
         if signedInForPresentation && loading && savedShelves.isEmpty {
             LazyVGrid(columns: grid.columns, alignment: .leading, spacing: 18) {

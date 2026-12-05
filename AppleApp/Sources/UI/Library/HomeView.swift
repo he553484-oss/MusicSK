@@ -438,32 +438,114 @@ private extension Array {
 
 private struct HomeAudenDJCard: View {
     @Environment(PlaybackController.self) private var controller
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dj = AudenDJService.shared
     @State private var showDJ = false
+    @State private var lineIndex = 0
+    @State private var pulse = false
+
+    private static let previewLines = [
+        "Tu DJ personal, listo para mezclar tus gustos.",
+        "Elige un mood o pídele exactamente lo que quieres oír.",
+        "Transiciones suaves entre tus favoritas y nuevos hallazgos.",
+        "Toca reproducir para iniciar tu sesión de DJ."
+    ]
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: dj.hasFishApiKey ? "waveform.circle.fill" : "sparkles")
-                .font(.title2)
-                .foregroundStyle(AudenAccentStore.shared.choice.color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Auden DJ")
-                    .font(.subheadline.weight(.semibold))
-                Text(dj.currentScript.isEmpty ? "Tap to open DJ mode & mood mixes" : dj.currentScript)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Tu DJ personal")
+                .font(.title3.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+
+            ZStack(alignment: .bottomLeading) {
+                MeshBackdrop(seed: 11)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Large DJ ring at top, fading toward bottom (Auden DjSection)
+                Circle()
+                    .strokeBorder(
+                        AngularGradient(
+                            colors: [.white.opacity(0.85), Color.accentColor.opacity(0.9), .white.opacity(0.35), .white.opacity(0.85)],
+                            center: .center
+                        ),
+                        lineWidth: 10
+                    )
+                    .frame(width: 190, height: 190)
+                    .scaleEffect(reduceMotion ? 1 : (pulse ? 1.04 : 0.96))
+                    .offset(y: -48)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black, location: 0.15),
+                                .init(color: .clear, location: 0.72)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.55)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(dj.activeTheme.label)
+                            .font(.caption.weight(.bold))
+                            .tracking(0.8)
+                            .foregroundStyle(.white.opacity(0.75))
+                        Text(dj.currentScript.isEmpty ? Self.previewLines[lineIndex % Self.previewLines.count] : dj.currentScript)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .contentTransition(.opacity)
+                    }
+                    Spacer()
+                    Button {
+                        Haptics.play(.tap)
+                        showDJ = true
+                        if !dj.isActive {
+                            Task { await dj.surpriseMe(controller: controller) }
+                        }
+                    } label: {
+                        Image(systemName: dj.isActive && controller.isPlaying ? "waveform" : "play.fill")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.black)
+                            .frame(width: 48, height: 48)
+                            .background(.white, in: Circle())
+                            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Iniciar DJ")
+                }
+                .padding(18)
             }
-            Spacer()
-            Button("Open DJ") { showDJ = true }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .tint(AudenAccentStore.shared.choice.color)
+            .frame(height: 196)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .onTapGesture {
+                Haptics.play(.tap)
+                showDJ = true
+            }
         }
-        .padding(14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture { showDJ = true }
+        .onAppear {
+            if !reduceMotion {
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                withAnimation(.easeInOut(duration: 0.35)) {
+                    lineIndex += 1
+                }
+            }
+        }
         .fullScreenCover(isPresented: $showDJ) {
             DjNowPlayingScreen()
         }

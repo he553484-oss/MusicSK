@@ -503,6 +503,9 @@ final class NowPlayingController {
             if let item = artworkFromBytes(data) {
                 cancelLegacyArtworkRequest()
                 artwork = item
+                #if os(iOS)
+                if #available(iOS 26, *) { publishStatic3x4IfSupported(data: data) }
+                #endif
             }
         }
         // Corrupt embedded artwork still falls back to the normal thumbnail.
@@ -518,13 +521,41 @@ final class NowPlayingController {
             let data = await ArtworkRequests.shared.data(url: sized, headers: headers)
             guard !Task.isCancelled, let self, self.staticArtworkGate.finish(request) else { return }
             self.staticArtworkTask = nil
-            guard let item = self.artworkFromBytes(data) else { return }
+            guard let data, let item = self.artworkFromBytes(data) else { return }
             self.artwork = item
             guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
             info[MPMediaItemPropertyArtwork] = item
             self.publishLegacyArtwork(info)
+            #if os(iOS)
+            if #available(iOS 26, *) { self.publishStatic3x4IfSupported(data: data) }
+            #endif
         }
     }
+
+    #if os(iOS)
+    @available(iOS 26, *)
+    private func publishStatic3x4IfSupported(data: Data) {
+        guard installedClips[.tall] == nil,
+              MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork) else {
+            return
+        }
+        Task(priority: .utility) { [weak self] in
+            guard let generated = await Static3x4ArtworkVideoGenerator.generate(from: data),
+                  let preview = UIImage(data: generated.previewData),
+                  let self, self.installedClips[.tall] == nil else { return }
+            let animated = MPMediaItemAnimatedArtwork(
+                artworkID: generated.id,
+                previewImageRequestHandler: { _ async in preview },
+                videoAssetFileURLRequestHandler: { _ async in generated.videoURL }
+            )
+            self.legacyAnimatedMetadata[MPNowPlayingInfoProperty3x4AnimatedArtwork] = animated
+            if var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
+                info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = animated
+                self.publishLegacyArtwork(info)
+            }
+        }
+    }
+    #endif
 }
 
 #if os(iOS)

@@ -56,14 +56,28 @@ private struct SystemVolumeSlider: UIViewRepresentable {
         // its public track and thumb images change; no app gain is involved.
         let filled = Self.trackImage(UIColor.white.withAlphaComponent(0.85))
         let remaining = Self.trackImage(UIColor.white.withAlphaComponent(0.28))
-        let thumb = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
-        for state: UIControl.State in [.normal, .highlighted] {
+        let thumb = UIImage()
+        for state: UIControl.State in [.normal, .highlighted, .selected] {
             view.setMinimumVolumeSliderImage(filled, for: state)
             view.setMaximumVolumeSliderImage(remaining, for: state)
             view.setVolumeThumbImage(thumb, for: state)
         }
+        Self.hideThumb(in: view, thumb: thumb)
+        DispatchQueue.main.async { Self.hideThumb(in: view, thumb: thumb) }
         context.coordinator.connect(to: view)
         return view
+    }
+
+    private static func hideThumb(in root: UIView, thumb: UIImage) {
+        for sub in root.subviews {
+            if let slider = sub as? UISlider {
+                slider.thumbTintColor = .clear
+                for state: UIControl.State in [.normal, .highlighted, .selected] {
+                    slider.setThumbImage(thumb, for: state)
+                }
+            }
+            hideThumb(in: sub, thumb: thumb)
+        }
     }
 
     private static func trackImage(_ color: UIColor) -> UIImage {
@@ -77,6 +91,7 @@ private struct SystemVolumeSlider: UIViewRepresentable {
     func updateUIView(_ uiView: MPVolumeView, context: Context) {
         context.coordinator.onVolumeChanged = onVolumeChanged
         context.coordinator.onEditingChanged = onEditingChanged
+        Self.hideThumb(in: uiView, thumb: UIImage())
     }
 
     static func dismantleUIView(_ uiView: MPVolumeView, coordinator: Coordinator) {

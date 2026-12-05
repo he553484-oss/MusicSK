@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Full-screen Auden DJ player (adapted from Auden `DjNowPlayingScreen.kt`, GPLv3).
+/// Full-screen Auden DJ player in Spanish (adapted from Auden `DjNowPlayingScreen.kt`, GPLv3).
 struct DjNowPlayingScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,24 +18,30 @@ struct DjNowPlayingScreen: View {
 
             VStack(spacing: 24) {
                 HStack {
-                    Button { dismiss() } label: {
+                    Button {
+                        Haptics.play(.tap)
+                        dismiss()
+                    } label: {
                         Image(systemName: "chevron.down")
                             .font(.headline.weight(.semibold))
                             .foregroundStyle(.white)
-                            .padding(10)
+                            .frame(width: 36, height: 36)
                             .background(.ultraThinMaterial, in: Circle())
                     }
                     Spacer()
-                    Text("AUDEN DJ")
+                    Text("TU DJ")
                         .font(.caption.weight(.bold))
                         .tracking(1.6)
                         .foregroundStyle(.white.opacity(0.75))
                     Spacer()
-                    Button { showAskSheet = true } label: {
+                    Button {
+                        Haptics.play(.tap)
+                        showAskSheet = true
+                    } label: {
                         Image(systemName: "sparkles")
                             .font(.headline)
                             .foregroundStyle(.white)
-                            .padding(10)
+                            .frame(width: 36, height: 36)
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
@@ -43,10 +49,16 @@ struct DjNowPlayingScreen: View {
 
                 Spacer()
 
-                // Animated DJ Cover
+                // Animated DJ Ring Cover
                 ZStack {
                     Circle()
-                        .fill(AudenAccentStore.shared.choice.color.opacity(0.28))
+                        .strokeBorder(
+                            AngularGradient(
+                                colors: [.white.opacity(0.9), Color.accentColor, .white.opacity(0.3), .white.opacity(0.9)],
+                                center: .center
+                            ),
+                            lineWidth: 10
+                        )
                         .frame(width: 220, height: 220)
                         .scaleEffect(reduceMotion ? 1 : (dj.isSpeaking || pulse ? 1.06 : 0.96))
                         .animation(
@@ -76,10 +88,10 @@ struct DjNowPlayingScreen: View {
                 }
                 .padding(.horizontal, 24)
 
-                Text(dj.currentScript.isEmpty ? "Tap Ask DJ or Surprise Me to start a curated mix." : dj.currentScript)
-                    .font(.body)
+                Text(dj.currentScript.isEmpty ? "Toca «Pide al DJ» o «Sorpréndeme» para iniciar una mezcla." : dj.currentScript)
+                    .font(.body.weight(.medium))
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.92))
+                    .foregroundStyle(.white.opacity(0.94))
                     .padding(.horizontal, 28)
                     .frame(minHeight: 60)
 
@@ -91,9 +103,9 @@ struct DjNowPlayingScreen: View {
 
                 Spacer()
 
-                // Transport + DJ Controls
                 HStack(spacing: 32) {
                     Button {
+                        Haptics.play(.tap)
                         Task { await dj.surpriseMe(controller: controller) }
                     } label: {
                         Image(systemName: "die.face.5.fill")
@@ -102,6 +114,7 @@ struct DjNowPlayingScreen: View {
                     }
 
                     Button {
+                        Haptics.play(controller.isPlaying ? .pause : .resume)
                         controller.togglePlayPause()
                     } label: {
                         Image(systemName: controller.isPlaying ? "pause.circle.fill" : "play.circle.fill")
@@ -110,6 +123,7 @@ struct DjNowPlayingScreen: View {
                     }
 
                     Button {
+                        Haptics.play(.skipNext)
                         controller.next()
                     } label: {
                         Image(systemName: "forward.fill")
@@ -119,10 +133,14 @@ struct DjNowPlayingScreen: View {
                 }
 
                 HStack(spacing: 12) {
-                    Button("Ask DJ") { showAskSheet = true }
-                        .buttonStyle(.borderedProminent)
-                        .tint(AudenAccentStore.shared.choice.color)
-                    Button("Surprise Me") {
+                    Button("Pide al DJ") {
+                        Haptics.play(.tap)
+                        showAskSheet = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.accentColor)
+                    Button("Sorpréndeme") {
+                        Haptics.play(.tap)
                         Task { await dj.surpriseMe(controller: controller) }
                     }
                     .buttonStyle(.bordered)
@@ -135,9 +153,9 @@ struct DjNowPlayingScreen: View {
         .sheet(isPresented: $showAskSheet) {
             NavigationStack {
                 Form {
-                    Section("What do you want to hear?") {
-                        TextField("e.g. Late night synthwave, 90s rock, chill…", text: $promptText)
-                        Button("Start Mix") {
+                    Section("¿Qué quieres escuchar?") {
+                        TextField("Ej. Synthwave nocturno, rock de los 90, chill…", text: $promptText)
+                        Button("Iniciar mezcla") {
                             let q = promptText
                             promptText = ""
                             showAskSheet = false
@@ -158,10 +176,10 @@ struct DjNowPlayingScreen: View {
                         .padding(.vertical, 4)
                     }
                 }
-                .navigationTitle("Ask Auden DJ")
+                .navigationTitle("Pide a tu DJ")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { showAskSheet = false }
+                        Button("Cerrar") { showAskSheet = false }
                     }
                 }
             }

@@ -4,26 +4,26 @@ import Observation
 import AVFoundation
 #endif
 
-/// Full Auden DJ service (adapted from `dev/auden/dj/`, GPLv3):
-/// Moods, Themes, request parser, local/library planner, and Fish Audio TTS
-/// with automatic on-screen text fallback when `FISH_API_KEY` is absent.
+/// Full Auden DJ service (adapted from `dev/auden/dj/` and `dev/auden/dj/voice/`, GPLv3):
+/// Moods, Themes, YouTube/local planner, pronunciation respelling, audio ducking,
+/// Fish Audio TTS when `FISH_API_KEY` is set, and automatic `AVSpeechSynthesizer` fallback in Spanish.
 @MainActor @Observable
-final class AudenDJService {
+final class AudenDJService: NSObject {
     static let shared = AudenDJService()
 
     enum DjMood: String, CaseIterable, Identifiable {
         case chill = "Chill"
         case workout = "Workout"
-        case romantic = "Romantic"
-        case melancholy = "Melancholy"
-        case happy = "Happy"
-        case sleep = "Sleep"
-        case roadTrip = "Road Trip"
-        case nostalgic = "Nostalgic"
-        case latin = "Latin"
-        case night = "Night"
-        case coffee = "Coffee"
-        case rainy = "Rainy"
+        case romantic = "Romántico"
+        case melancholy = "Melancolía"
+        case happy = "Feliz"
+        case sleep = "Dormir"
+        case roadTrip = "Carretera"
+        case nostalgic = "Nostalgia"
+        case latin = "Latino"
+        case night = "Noche"
+        case coffee = "Café"
+        case rainy = "Lluvia"
 
         var id: String { rawValue }
 
@@ -55,11 +55,11 @@ final class AudenDJService {
 
         var label: String {
             switch self {
-            case .mood(let m): return "\(m.rawValue) Mix"
-            case .artist(let a): return "Spotlight: \(a)"
-            case .favorites: return "Your Favorites"
-            case .fresh: return "Fresh & Recent"
-            case .mix: return "Auden Mix"
+            case .mood(let m): return "Mezcla \(m.rawValue)"
+            case .artist(let a): return "Especial: \(a)"
+            case .favorites: return "Tus favoritas"
+            case .fresh: return "Reciente"
+            case .mix: return "Mezcla del DJ"
             case .request(let text): return text
             }
         }
@@ -71,9 +71,16 @@ final class AudenDJService {
     private(set) var isLoading: Bool = false
     private(set) var isActive: Bool = false
     private(set) var lastError: String? = nil
-    private var audioPlayer: AVAudioPlayer?
 
-    private init() {}
+    private var audioPlayer: AVAudioPlayer?
+    private let synthesizer = AVSpeechSynthesizer()
+    private weak var duckedController: PlaybackController?
+    private var savedVolume: Double?
+
+    private override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
 
     var hasFishApiKey: Bool { !fishApiKey.isEmpty }
 
@@ -96,17 +103,17 @@ final class AudenDJService {
         isLoading = false
 
         if !entries.isEmpty {
-            controller.play(entries, context: "Auden DJ · \(theme.label)", contextID: "auden-dj:\(theme.label)")
+            controller.play(entries, context: "Tu DJ · \(theme.label)", contextID: "auden-dj:\(theme.label)")
             if let first = entries.first {
                 let second = entries.count > 1 ? entries[1] : nil
-                await announce(track: first, nextTrack: second, theme: theme)
+                await announce(track: first, nextTrack: second, theme: theme, controller: controller)
             }
         } else if let current = controller.current {
             let nextIdx = controller.playingIndex + 1
             let nextTrack = controller.queue.indices.contains(nextIdx) ? controller.queue[nextIdx] : nil
-            await announce(track: current, nextTrack: nextTrack, theme: theme)
+            await announce(track: current, nextTrack: nextTrack, theme: theme, controller: controller)
         } else {
-            currentScript = "No local or queued tracks matched \(theme.label). Scan a folder or play a song first."
+            currentScript = "No se encontraron pistas para «\(theme.label)». Escanea una carpeta o busca música."
         }
     }
 
@@ -130,45 +137,85 @@ final class AudenDJService {
         await start(theme: .mood(picked), controller: controller)
     }
 
-    func announce(track: QueueEntry, nextTrack: QueueEntry? = nil, theme: DjTheme? = nil) async {
+    func announce(track: QueueEntry, nextTrack: QueueEntry? = nil, theme: DjTheme? = nil, controller: PlaybackController? = nil) async {
+        stopVoice()
         let label = (theme ?? activeTheme).label
-        var script = "[\(label)] Up next: \(track.title) by \(track.artist)."
+        var script = "Ahora en \(label): \(track.title), de \(track.artist)."
         if let nextTrack {
-            script += " Coming after: \(nextTrack.title)."
+            script += " Después seguimos con \(nextTrack.title)."
         }
         currentScript = script
         lastError = nil
 
+        let spoken = DjPronunciation.prepare(script, names: [track.artist, nextTrack?.artist].compactMap { $0 })
+        beginDucking(controller)
+
         let key = fishApiKey
-        guard !key.isEmpty else {
-            lastError = "Text-only mode (set FISH_API_KEY for Fish Audio voice)"
+        if !key.isEmpty, await speakWithFishAudio(text: spoken, apiKey: key) {
             return
         }
-
-        isSpeaking = true
-        defer { isSpeaking = false }
-        do {
-            var req = URLRequest(url: URL(string: "https://api.fish.audio/v1/tts")!)
-            req.httpMethod = "POST"
-            req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            req.httpBody = try JSONSerialization.data(withJSONObject: ["text": script, "format": "mp3"])
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode), !data.isEmpty else {
-                lastError = "Fish Audio unavailable; showing text."
-                return
-            }
-            let player = try AVAudioPlayer(data: data)
-            audioPlayer = player
-            player.play()
-        } catch {
-            lastError = "Fish Audio error; showing text."
-        }
+        speakWithSystemVoice(text: spoken)
     }
 
     func stopVoice() {
         audioPlayer?.stop()
+        audioPlayer = nil
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
         isSpeaking = false
+        endDucking()
+    }
+
+    // MARK: - Voice Engines & Ducking
+
+    private func speakWithFishAudio(text: String, apiKey: String) async -> Bool {
+        isSpeaking = true
+        do {
+            var req = URLRequest(url: URL(string: "https://api.fish.audio/v1/tts")!)
+            req.httpMethod = "POST"
+            req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: ["text": text, "format": "mp3"])
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode), !data.isEmpty else {
+                isSpeaking = false
+                return false
+            }
+            let player = try AVAudioPlayer(data: data)
+            player.delegate = self
+            audioPlayer = player
+            return player.play()
+        } catch {
+            isSpeaking = false
+            return false
+        }
+    }
+
+    private func speakWithSystemVoice(text: String) {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "es-MX") ?? AVSpeechSynthesisVoice(language: "es-ES")
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.98
+        utterance.pitchMultiplier = 1.02
+        isSpeaking = true
+        synthesizer.speak(utterance)
+    }
+
+    private func beginDucking(_ controller: PlaybackController?) {
+        guard let controller else { return }
+        if savedVolume == nil {
+            savedVolume = controller.volume
+        }
+        duckedController = controller
+        controller.volume = min(controller.volume, 0.22)
+    }
+
+    private func endDucking() {
+        if let controller = duckedController, let prev = savedVolume {
+            controller.volume = prev
+        }
+        duckedController = nil
+        savedVolume = nil
     }
 
     private func planTracks(for theme: DjTheme, controller: PlaybackController) async -> [QueueEntry] {
@@ -187,8 +234,15 @@ final class AudenDJService {
                 let hay = "\(entry.title) \(entry.artist) \(entry.albumName ?? "")".lowercased()
                 return mood.keywords.contains { hay.contains($0) }
             }
-            let chosen = matched.isEmpty ? pool.shuffled() : matched.shuffled()
-            return Array(chosen.prefix(15))
+            if !matched.isEmpty { return Array(matched.shuffled().prefix(15)) }
+            if let yt = try? await InnertubeSearch.shared.searchPage("\(mood.rawValue) music mix", scope: "songs") {
+                let ytEntries = yt.hits.compactMap { hit -> QueueEntry? in
+                    guard let vid = hit.videoId else { return nil }
+                    return QueueEntry.youtube(videoId: vid, title: hit.title, artist: hit.subtitle ?? "", thumbnailUrl: hit.thumbnailUrl)
+                }
+                if !ytEntries.isEmpty { return Array(ytEntries.prefix(15)) }
+            }
+            return Array(pool.shuffled().prefix(15))
         case .artist(let name):
             let q = name.lowercased()
             return Array(pool.filter { $0.artist.lowercased().contains(q) }.shuffled().prefix(15))
@@ -196,12 +250,18 @@ final class AudenDJService {
             if !pool.isEmpty { return Array(pool.shuffled().prefix(15)) }
             return controller.queue
         case .request(let text):
+            if let yt = try? await InnertubeSearch.shared.searchPage(text, scope: "songs") {
+                let ytEntries = yt.hits.compactMap { hit -> QueueEntry? in
+                    guard let vid = hit.videoId else { return nil }
+                    return QueueEntry.youtube(videoId: vid, title: hit.title, artist: hit.subtitle ?? "", thumbnailUrl: hit.thumbnailUrl)
+                }
+                if !ytEntries.isEmpty { return Array(ytEntries.prefix(15)) }
+            }
             let q = text.lowercased()
             let localHits = pool.filter {
                 $0.title.lowercased().contains(q) || $0.artist.lowercased().contains(q) || ($0.albumName?.lowercased().contains(q) ?? false)
             }
-            if !localHits.isEmpty { return Array(localHits.prefix(15)) }
-            return Array(pool.shuffled().prefix(10))
+            return Array((localHits.isEmpty ? pool.shuffled() : localHits).prefix(15))
         }
     }
 
@@ -219,5 +279,30 @@ final class AudenDJService {
             }
         }
         return nil
+    }
+}
+
+extension AudenDJService: AVAudioPlayerDelegate {
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.endDucking()
+        }
+    }
+}
+
+extension AudenDJService: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.endDucking()
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.isSpeaking = false
+            self.endDucking()
+        }
     }
 }

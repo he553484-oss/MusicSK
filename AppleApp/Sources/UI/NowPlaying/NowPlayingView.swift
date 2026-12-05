@@ -35,6 +35,7 @@ struct NowPlayingView: View {
     // for a fresh install. Persisting this here also keeps rotation/reopening
     // from unexpectedly dropping a listener into lyrics.
     @State var pane: PlayerPane = PlayerPane.restored
+    @Namespace var artworkTransitionNS
     #if os(macOS)
     /// The trailing spacer that puts AirPlay as far from the right edge as
     /// Back is from the left.

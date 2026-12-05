@@ -120,7 +120,7 @@ struct SongActionButtons: View {
             SleepTimerMenu()
         }
         if showDebugLog {
-            Button("Track Log…") {
+            Button("Registro de pista…") {
                 toast.showTrackLog(entry)
             }
         }
@@ -631,7 +631,7 @@ struct PlaylistPickerView: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle("Add to Playlist")
+            .navigationTitle("Agregar a playlist")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

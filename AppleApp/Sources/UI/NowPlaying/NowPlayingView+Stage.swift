@@ -154,6 +154,7 @@ extension NowPlayingView {
                     side: side
                 )
                 .id(controller.current?.id)
+                .matchedGeometryEffect(id: "playerArtwork", in: artworkTransitionNS)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back to player")
@@ -170,6 +171,7 @@ extension NowPlayingView {
             // Hero size is the actual viewport width, independent of the
             // remaining height above the controls.
             .frame(width: side, height: side)
+            .matchedGeometryEffect(id: "playerArtwork", in: artworkTransitionNS)
             .overlay(alignment: .top) {
                 if !videoShowing, let caption = playbackOriginCaption {
                     Text(caption)
@@ -191,6 +193,7 @@ extension NowPlayingView {
                     side: side
                 )
             }
+            .matchedGeometryEffect(id: "playerArtwork", in: artworkTransitionNS)
             .padding(.top, 12)
             .padding(.bottom, 20)
             .accessibilityLabel(controller.current?.title ?? "Nothing playing")
@@ -201,62 +204,64 @@ extension NowPlayingView {
     /// portion of a compact landscape layout.
     @ViewBuilder
     func panel(showsQueueCurrentTrackHeader: Bool = true, lyricsChrome: EdgeInsets? = nil) -> some View {
-        switch pane {
-        case .main:
-            Color.clear
-        case .lyrics:
-            // The pane gets the clock, not a position: only the line being
-            // sung reads it every frame (upstream drives the sweep from a frame
-            // clock too), and the list redraws once per line. Handing it a
-            // position from a frame-rate TimelineView redrew the whole list on
-            // every display frame.
-            LyricsPane(
-                lines: controller.displayedLyrics,
-                originalLines: controller.lyrics,
-                loading: controller.lyricsLoading,
-                clock: lyricsClock,
-                hasTrack: controller.current != nil,
-                sourceLabel: controller.lyricsSourceLabel,
-                alignmentInProgress: controller.lyricsAligning,
-                alignedLocally: controller.lyricsAlignedLocally,
-                onChooseSource: { showLyricsSources = true },
-                onSeek: { controller.seek(to: $0) },
-                translator: controller.lyricsTranslator,
-                trackId: controller.current?.id ?? "",
-                offsetMs: lyricsOffsetMs,
-                sourceVisible: false,
-                chromeInsets: lyricsChrome,
-                sharePicking: sharePicking,
-                onSharePicking: { sharePicking = $0 },
-                onChangeSource: { showLyricsSources = true },
-                onRevealControls: lyricsChrome == nil ? nil : { revealLyricsControls() },
-                onFocusLyrics: lyricsChrome == nil ? nil : { hideLyricsControls() },
-                onManualScroll: lyricsChrome == nil ? nil : { scrolling in lyricsManualScroll = scrolling },
-                trackTitle: controller.current?.title ?? "",
-                trackArtist: controller.current?.artist ?? "",
-                artworkData: controller.current?.artworkData,
-                artworkUrl: controller.current?.thumbnailUrl
-            )
-            .mask(
-                VStack(spacing: 0) {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .black, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 28)
-                    Color.black
-                }
-            )
-        case .queue:
-            UpNextPane(
-                showsCurrentTrackHeader: showsQueueCurrentTrackHeader,
-                onOpenLyrics: { pane = .lyrics }
-            )
+        Group {
+            switch pane {
+            case .main:
+                Color.clear
+            case .lyrics:
+                LyricsPane(
+                    lines: controller.displayedLyrics,
+                    originalLines: controller.lyrics,
+                    loading: controller.lyricsLoading,
+                    clock: lyricsClock,
+                    hasTrack: controller.current != nil,
+                    sourceLabel: controller.lyricsSourceLabel,
+                    alignmentInProgress: controller.lyricsAligning,
+                    alignedLocally: controller.lyricsAlignedLocally,
+                    onChooseSource: { showLyricsSources = true },
+                    onSeek: { controller.seek(to: $0) },
+                    translator: controller.lyricsTranslator,
+                    trackId: controller.current?.id ?? "",
+                    offsetMs: lyricsOffsetMs,
+                    sourceVisible: false,
+                    chromeInsets: lyricsChrome,
+                    sharePicking: sharePicking,
+                    onSharePicking: { sharePicking = $0 },
+                    onChangeSource: { showLyricsSources = true },
+                    onRevealControls: lyricsChrome == nil ? nil : { revealLyricsControls() },
+                    onFocusLyrics: lyricsChrome == nil ? nil : { hideLyricsControls() },
+                    onManualScroll: lyricsChrome == nil ? nil : { scrolling in lyricsManualScroll = scrolling },
+                    trackTitle: controller.current?.title ?? "",
+                    trackArtist: controller.current?.artist ?? "",
+                    artworkData: controller.current?.artworkData,
+                    artworkUrl: controller.current?.thumbnailUrl
+                )
+                .mask(
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: .black.opacity(0.45), location: 0.55),
+                                .init(color: .black, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 52)
+                        Color.black
+                    }
+                )
+                .transition(.opacity)
+            case .queue:
+                UpNextPane(
+                    showsCurrentTrackHeader: showsQueueCurrentTrackHeader,
+                    onOpenLyrics: { pane = .lyrics }
+                )
+                .transition(.opacity)
+            }
         }
+        .animation(reduceMotion ? .easeOut(duration: 0.12) : .easeOut(duration: 0.16), value: pane)
+        .animation(reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.42, dampingFraction: 0.86), value: pane)
     }
 
     /// The pinned playback deck: credits, scrubber, transport, volume and actions.

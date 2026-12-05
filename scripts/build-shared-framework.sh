@@ -31,7 +31,8 @@ export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
 # every framework twice for a release copy nobody copied.
 CFG="${CONFIG:-debug}"
 VARIANT="$(printf '%s' "${CFG:0:1}" | tr '[:lower:]' '[:upper:]')${CFG:1}"
-./gradlew ":shared:assembleBitChordShared${VARIANT}XCFramework"
+rm -rf "shared/build/XCFrameworks/$CFG"
+./gradlew ":shared:assembleBitChordShared${VARIANT}XCFramework" --rerun-tasks
 
 # KGP emits separate debug/ and release/ xcframeworks, and
 # `xcodebuild -create-xcframework` refuses two libraries with the same

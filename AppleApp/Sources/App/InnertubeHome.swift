@@ -212,6 +212,7 @@ final class InnertubeFeed: Sendable {
         try await PageRequests.load("library", force: force) { try await self.raw_library() }
     }
 
+    @MainActor
     private func raw_library() async throws -> [FeedShelf] {
         try await withCheckedThrowingContinuation { continuation in
             let lock = NSLock()

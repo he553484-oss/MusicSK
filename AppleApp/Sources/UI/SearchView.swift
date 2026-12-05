@@ -449,9 +449,12 @@ struct SearchView: View {
 
         var label: String {
             switch self {
-            case .all: return "All"
+            case .all: return "Todo"
+            case .songs: return "Canciones"
             case .videos: return "Videos"
-            default: return rawValue.capitalized
+            case .albums: return "Álbumes"
+            case .artists: return "Artistas"
+            case .playlists: return "Playlists"
             }
         }
 
@@ -1162,7 +1165,7 @@ struct SearchView: View {
                         .padding(.top, 8)
                 } else {
                     HStack {
-                        Text("Recently Searched")
+                        Text("Búsquedas recientes")
                             .font(.title3.weight(.bold))
                         Spacer()
                         Button("Clear") {
@@ -1602,7 +1605,7 @@ struct SearchView: View {
     private func recentSearches(_ recent: [RecentSearchEntity]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Recently Searched")
+                Text("Búsquedas recientes")
                     .font(.title3.weight(.bold))
                 Spacer()
                 Button("Clear") {
@@ -1687,7 +1690,7 @@ struct SearchView: View {
 
     private var browseCategories: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Browse Categories")
+            Text("Explorar categorías")
                 .font(.title3.weight(.bold))
 
             switch categories.phase {
@@ -1908,9 +1911,9 @@ struct SearchView: View {
             do {
                 let page = try await InnertubeSearch.shared.searchPage(term, scope: wanted.rawValue)
                 var found = page.hits
-                if PlatformSettings.shared.getBoolean(key: "jiosaavn_enabled", default: true), wanted == .songs {
+                if PlatformSettings.shared.getBoolean(key: "jiosaavn_enabled", default: false), wanted == .songs {
                     let extra = await JioSaavn.search(term)
-                    found.insert(contentsOf: extra, at: 0)
+                    found.append(contentsOf: extra)
                 }
                 // Cancellation can arrive while the network call is in flight, so
                 // the guard is checked again here rather than trusted to have been

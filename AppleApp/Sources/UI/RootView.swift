@@ -1041,19 +1041,13 @@ struct PlaybackPillMount: ViewModifier {
     /// is up the iPhone's pill rides on top of it instead (the iPad's per-tab
     /// inset does that on its own).
     @State private var keyboardUp = false
+    @SceneStorage("bitchord.selectedTab") private var selectedTab: Int = AppModel.Tab.home.rawValue
     @Environment(\.nowPlayingZoomNamespace) private var zoomNamespace
     #endif
 
     func body(content: Content) -> some View {
         #if os(iOS)
         if sizeClass == .regular {
-            // An iPad mounts per tab (iPadPlaybackChrome), on every version.
-            // Since the sidebar became IPadSidebar's push column, the TabView
-            // is `.tabBarOnly`, and the system bottom accessory draws its own
-            // glass bar across the whole content width — framing the pill
-            // inside it only centred the controls in a full-width bar. The
-            // per-tab inset sits in the content column, so it reflows with
-            // the sidebar and keeps Music's 620 pt width.
             content
         } else if #available(iOS 26.0, *) {
             // iPhone from 26: Music's own bottom accessory, full width. A scroll
@@ -1061,7 +1055,7 @@ struct PlaybackPillMount: ViewModifier {
             // the selected tab and Search.
             accessory(content.tabBarMinimizeBehavior(.onScrollDown))
                 .overlay(alignment: .bottom) {
-                    if keyboardUp {
+                    if keyboardUp && selectedTab != AppModel.Tab.search.rawValue {
                         PlaybackPill()
                             .padding(.horizontal, 12)
                             .padding(.bottom, 8)
