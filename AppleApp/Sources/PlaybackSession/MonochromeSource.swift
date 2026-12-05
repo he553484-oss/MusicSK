@@ -52,7 +52,7 @@ final class MonochromeSource {
 
     private init() {
         self.serverURL = UserDefaults.standard.string(forKey: Keys.serverURL) ?? ""
-        self.enabled = UserDefaults.standard.bool(forKey: Keys.enabled)
+        self.isEnabled = UserDefaults.standard.bool(forKey: Keys.enabled)
     }
 
     func health() async -> (ok: Bool, message: String) {

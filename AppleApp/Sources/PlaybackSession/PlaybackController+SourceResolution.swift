@@ -127,7 +127,7 @@ extension PlaybackController {
                     source: ResolvedSource(
                         source: hit.url, headers: hit.headers, kbps: hit.kbps,
                         lossless: hit.lossless, codec: hit.codec,
-                        durationSec: hit.durationSeconds, origin: .substitute
+                        durationSec: hit.durationSeconds.map(Int.init), origin: .substitute
                     ),
                     leftover: nil
                 )
